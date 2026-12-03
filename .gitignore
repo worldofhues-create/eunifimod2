@@ -5,3 +5,6 @@ data/
 __pycache__/
 .pytest_cache/
 *.db*
+
+# Verification captures and reports
+test-captures/

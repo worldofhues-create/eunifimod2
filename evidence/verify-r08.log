@@ -1,0 +1,102 @@
+
+=== test_finance ===
+..                                                                       [100%]
+2 passed in 3.52s
+PASS
+
+=== test_operations ===
+.                                                                        [100%]
+1 passed in 2.73s
+PASS
+
+=== test_controls ===
+.                                                                        [100%]
+1 passed in 1.81s
+PASS
+
+=== test_adjustments ===
+.                                                                        [100%]
+1 passed in 6.23s
+PASS
+
+=== test_migration ===
+.                                                                        [100%]
+1 passed in 2.37s
+PASS
+
+=== test_workforce ===
+.                                                                        [100%]
+1 passed in 1.61s
+PASS
+
+=== test_studio ===
+.                                                                        [100%]
+1 passed in 1.51s
+PASS
+
+=== live.js ===
+PASS
+
+=== static/workforce.js ===
+PASS
+
+=== browser_studio ===
+Studio width 1440 PASS
+Studio width 768 PASS
+Studio width 390 PASS
+Studio width 320 PASS
+Config, field policy, preview, themes: PASS
+PASS
+
+[
+  {
+    "check": "test_finance",
+    "exit_code": 0,
+    "seconds": 6.66
+  },
+  {
+    "check": "test_operations",
+    "exit_code": 0,
+    "seconds": 5.66
+  },
+  {
+    "check": "test_controls",
+    "exit_code": 0,
+    "seconds": 4.34
+  },
+  {
+    "check": "test_adjustments",
+    "exit_code": 0,
+    "seconds": 8.75
+  },
+  {
+    "check": "test_migration",
+    "exit_code": 0,
+    "seconds": 4.84
+  },
+  {
+    "check": "test_workforce",
+    "exit_code": 0,
+    "seconds": 4.03
+  },
+  {
+    "check": "test_studio",
+    "exit_code": 0,
+    "seconds": 4.09
+  },
+  {
+    "check": "live.js",
+    "exit_code": 0,
+    "seconds": 0.03
+  },
+  {
+    "check": "static/workforce.js",
+    "exit_code": 0,
+    "seconds": 0.03
+  },
+  {
+    "check": "browser_studio",
+    "exit_code": 0,
+    "seconds": 5.28
+  }
+]

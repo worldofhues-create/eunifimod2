@@ -1,0 +1,18 @@
+{
+  "release": "R08-reconstructed",
+  "qualification_scope": "single-entity synthetic local tests",
+  "production_qualified": false,
+  "automated_external_delivery_default": false,
+  "live_payments_qualified": false,
+  "gst_issuance_qualified": false,
+  "source": "R07 archive plus reconstructed Automation Studio",
+  "open_gates": [
+    "private remote repository and versioned CI",
+    "PostgreSQL integration, relational schema and controlled migrations",
+    "multi-user and multi-tenant permissions",
+    "independent security and backup/restore qualification",
+    "Indian statutory qualification and real financial integrations",
+    "historical migration with verified customer data",
+    "complete CFO Studio, FP&A and governed Hues intelligence"
+  ]
+}

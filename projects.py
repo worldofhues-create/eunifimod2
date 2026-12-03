@@ -5,6 +5,7 @@ from fastapi.responses import Response
 import csv,io
 from engine import Invalid,clean,iso,bounds_int
 from store import tx,all_of,by_id,by_ref,add,save,audit
+import studio
 
 PROJECT_STATES={'planned','active','on_hold','completed','cancelled'}
 TASK_STATES={'todo','in_progress','blocked','review','done','cancelled'}
@@ -16,6 +17,7 @@ def get(c,k,id):
     if not r:raise HTTPException(404,'Record not found.')
     return r
 def create_project(c,d,actor):
+    studio.enforce(c,'project',d)
     code=clean(d.get('code',''),80);name=clean(d.get('name',''),200);start,end=iso(d.get('start')),iso(d.get('end'))
     if start>end or by_ref(c,'project',code.casefold()):raise Invalid('Invalid project dates or duplicate project code.')
     cl=get(c,'client',d['client_id']) if d.get('client_id') else None
@@ -28,6 +30,7 @@ def create_project(c,d,actor):
     row=add(c,'project',dict(code=code,name=name,client_id=cl['id'] if cl else None,client_name=cl['name'] if cl else 'Internal',start=start,end=end,status=state,member_ids=ids,description=clean(d.get('description',''),1500,False),created_by=actor),code.casefold());audit(c,actor,'project.create',row['id']);return row
 
 def create_task(c,d,actor,imported=False):
+    studio.enforce(c,'task',d)
     p=get(c,'project',d.get('project_id'));code=clean(d.get('code',''),100);title=clean(d.get('title',''),240);start=iso(d.get('start'));due=iso(d.get('due'));owner=d.get('employee_id') or None
     if p['status'] in ('completed','cancelled'):raise Invalid('Project is closed.')
     if not p['start']<=start<=due<=p['end']:raise Invalid('Task dates must be within the project.')
@@ -66,6 +69,7 @@ def update_project(c,id,d,actor):
 
 def edit_project(c,id,d,actor):
     p=get(c,'project',id);note=clean(d.get('note',''),600)
+    studio.enforce(c,'project',{**p,**d})
     if p['status'] in ('completed','cancelled'):raise Invalid('Reopen project before changing scope or dates.')
     start,end=iso(d.get('start')),iso(d.get('end'));name=clean(d.get('name',''),200);desc=clean(d.get('description',''),1500,False)
     if start>end or any(t['project_id']==id and not start<=t['start']<=t['due']<=end for t in all_of(c,'task')) or any(t.get('project_id')==id and not start<=t['date']<=end for t in all_of(c,'timesheet')):raise Invalid('Project dates must contain all existing task dates and work records.')
@@ -73,6 +77,7 @@ def edit_project(c,id,d,actor):
 
 def edit_task(c,id,d,actor):
     t=get(c,'task',id);p=get(c,'project',t['project_id']);note=clean(d.get('note',''),600)
+    studio.enforce(c,'task',{**t,**d})
     if p['status'] in ('completed','cancelled') or t['status'] in ('done','cancelled'):raise Invalid('Reopen the task and project before editing.')
     start,due=iso(d.get('start')),iso(d.get('due'));priority=d.get('priority');estimate=bounds_int(d.get('estimate_minutes',0),0,525600);title=clean(d.get('title',''),240);desc=clean(d.get('description',''),2000,False)
     if priority not in PRIORITIES or not p['start']<=start<=due<=p['end']:raise Invalid('Invalid priority or dates outside the project.')
@@ -131,7 +136,7 @@ def install(a):
             for eid in ids:
                 if get(c,'employee',eid)['status']!='active':raise Invalid('Inactive member.')
             if any(t['project_id']==id and t.get('employee_id') and t['employee_id'] not in ids and t['status'] not in ('done','cancelled') for t in all_of(c,'task')):raise Invalid('Reassign or resolve open tasks before removing employees.')
-            p['member_ids']=ids;save(c,'project',p);audit(c,actor,'project.members',id);return p
+            studio.enforce(c,'project',{**p,'member_ids':ids});p['member_ids']=ids;save(c,'project',p);audit(c,actor,'project.members',id);return p
     @app.post('/api/projects/tasks')
     def task_new(r:Request,d:dict):
         actor=who(r);check(d)
@@ -147,7 +152,7 @@ def install(a):
             t=get(c,'task',id);p=get(c,'project',t['project_id']);eid=d.get('employee_id') or None
             if p['status'] in ('completed','cancelled') or t['status'] in ('done','cancelled'):raise Invalid('Closed task/project cannot be reassigned.')
             if eid and (eid not in p['member_ids'] or get(c,'employee',eid)['status']!='active'):raise Invalid('Assignee must be an active project member.')
-            note=clean(d.get('note',''),600);t['employee_id']=eid;save(c,'task',t);add(c,'task_update',dict(task_id=id,project_id=p['id'],status=t['status'],note=note,actor=actor,date=datetime.now(timezone.utc).isoformat()));audit(c,actor,'task.assign',id);return t
+            note=clean(d.get('note',''),600);studio.enforce(c,'task',{**t,'employee_id':eid});t['employee_id']=eid;save(c,'task',t);add(c,'task_update',dict(task_id=id,project_id=p['id'],status=t['status'],note=note,actor=actor,date=datetime.now(timezone.utc).isoformat()));audit(c,actor,'task.assign',id);return t
     @app.get('/api/people/projects')
     def my_projects(r:Request):
         s=a.people_actor(r)

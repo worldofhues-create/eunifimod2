@@ -175,6 +175,8 @@ def process_row(a,c,kind,d,who):
             if x['employee_id']==e['id'] and datetime.fromisoformat(x['start'])<en and (not x.get('end') or datetime.fromisoformat(x['end'])>st):raise Invalid('Attendance overlaps an existing session.')
         row=add(c,k,dict(employee_id=e['id'],start=st.astimezone(timezone.utc).isoformat(),end=en.astimezone(timezone.utc).isoformat(),elapsed_seconds=elapsed,status='closed',in_location=None,out_location=None,source='historical_import',note=txt('note',600),**evidence_fields(evidence)))
     elif kind=='timesheets':
+        import studio
+        studio.enforce(c,'timesheet',{'task_id':val('task_key')})
         e=rel('employee','employee_key');t=rel('task','task_key',True);evidence=src();dt=hist('date');start=bounds_int(val('start_min'),0,1439);end=bounds_int(val('end_min'),1,1440);br=bounds_int(val('break_minutes','0'),0,1439);mins=end-start-br
         if mins<=0 or dt<e['start']:raise Invalid('Invalid historical work interval.')
         if any(x['employee_id']==e['id'] and x['date']==dt and x['status']!='rejected' and x['start_min']<end and x['end_min']>start for x in all_of(c,k)):raise Invalid('Overlapping timesheet.')

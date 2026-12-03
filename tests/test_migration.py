@@ -1,6 +1,6 @@
 """R06 synthetic day-one migration, projects, attendance and isolation."""
 import os,tempfile,hashlib,re,io,json
-from datetime import date
+from datetime import date, datetime, timezone
 os.environ['DATA_DIR']=tempfile.mkdtemp();os.environ['COOKIE_SECURE']='0';os.environ['SESSION_KEY']='a'*64;os.environ['ADMIN_EMAIL']='migration@example.test';pw='migration-fixture-password';salt=b'5'*16;os.environ['ADMIN_PASSWORD_HASH']=salt.hex()+':'+hashlib.scrypt(pw.encode(),salt=salt,n=2**14,r=8,p=1).hex();os.environ.update(ISSUER_NAME='Hue Cycle / TEST',ISSUER_ADDRESS='Synthetic',ISSUER_EMAIL='billing@example.test',ISSUER_PAN='TEST')
 from fastapi.testclient import TestClient
 from docx import Document
@@ -11,7 +11,7 @@ import app as a
 import migration
 
 def test_migration_and_project_delivery(monkeypatch):
-    out=[];monkeypatch.setattr(a.mail,'configured',lambda:True);monkeypatch.setattr(a.mail,'send',lambda *args,**kw:out.append(args));monkeypatch.setattr(a,'today',lambda:date(2026,11,30));c=TestClient(a.app)
+    out=[];monkeypatch.setattr(a.mail,'configured',lambda:True);monkeypatch.setattr(a.mail,'send',lambda *args,**kw:out.append(args));monkeypatch.setattr(a,'today',lambda:date(2026,11,30));monkeypatch.setattr(a.operations,'stamp',lambda:datetime(2026,11,30,5,0,tzinfo=timezone.utc).isoformat());c=TestClient(a.app)
     def otp():return re.search(r'\b(\d{6})\b',out[-1][2]).group(1)
     def get(path,client=c,expected=200):
         r=client.get('/api/'+path);assert r.status_code==expected,(path,r.status_code,r.text[:300]);return r.json()

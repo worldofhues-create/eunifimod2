@@ -2,7 +2,7 @@ import os, re, io, hmac, hashlib, secrets, time, threading, base64, zipfile, cal
 from pathlib import Path
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from fastapi import FastAPI, Request, HTTPException, UploadFile, File
 from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,6 +18,7 @@ import operations
 import reconciliation
 import controls
 import adjustments
+import studio
 from render import render as pdf_render, money as fmt
 ROOT=Path(__file__).parent
 PROD=os.getenv('APP_ENV')=='production'
@@ -154,6 +155,7 @@ def run_schedule():
             queue(c,'reminder:'+inv['id']+':'+str(diff),client['email'],'Hue Cycle Labs | payment reminder '+inv['ref'],'Expected outstanding payment: '+fmt(inv['expected_balance'])+'. Due '+inv['due_date']+'.')
             if diff==7:alert(c,'overdue:'+inv['id'],'Overdue invoice',inv['ref']+' remains outstanding.')
         if os.getenv('WORKFORCE_AUTOMATION_ENABLED')=='1':workforce.run(c,sys.modules[__name__])
+        if os.getenv('STUDIO_AUTOMATION_ENABLED')=='1':studio.run(c,sys.modules[__name__])
     return count
 
 def deliver_outbox():
@@ -164,7 +166,7 @@ def deliver_outbox():
         with tx() as c:
             row=must(c,'outbox',id)
             if row['status']!='queued':continue
-            if not workforce.allow_queued_mail(c,row,sys.modules[__name__]):
+            if not workforce.allow_queued_mail(c,row,sys.modules[__name__]) or not studio.allow_queued_mail(c,row,sys.modules[__name__]):
                 row['status']='cancelled_policy';save(c,'outbox',row);audit(c,'worker','mail.cancelled_policy',id);continue
             row['status']='sending';save(c,'outbox',row);b=get_blob(c,row['attachment']) if row['attachment'] else None;attachment=(b.name,b.data) if b else None
         try:mail.send(row['to'],row['subject'],row['body'],attachment);status='accepted'
@@ -276,6 +278,7 @@ def create_client(r:Request,d:dict):
     with tx() as c:return create_client_record(c,d,s['email'])
 
 def create_client_record(c,d,actor):
+    studio.enforce(c,'client',d)
     if d.get('approved') is not True:raise Invalid('Explicit contract and commercial approval required.')
     contract=must(c,'contract',d.get('contract_id'));evidence=check_evidence(contract['pages'],d.get('evidence'),['party','fee','duration','billing']);start=iso(d.get('start'));end=iso(d.get('end'))
     if start>end:raise Invalid('Contract end date precedes start.')
@@ -632,10 +635,10 @@ async def razor_webhook(r:Request):
 def cfo_monthly(r:Request,month:str):
     get_actor(r);return compute_cfo(month)
 
-def compute_cfo(month):
+def compute_cfo(month,connection=None):
     first=month_date(month,1);last=month_date(month,31)
     if first>today():raise Invalid('Select a current or historical reporting month.')
-    with tx() as c:
+    with (tx() if connection is None else nullcontext(connection)) as c:
         data=books.statements(c,first.isoformat(),min(last,today()).isoformat());clients=all_of(c,'client');invs=[x for x in all_of(c,'invoice') if x['status']=='issued' and x['issue_date']<=min(last,today()).isoformat()];payments=[p for p in all_of(c,'payment') if p['status']=='confirmed' and p['received_date']<=min(last,today()).isoformat()]
         # Rebuild as-of outstanding rather than using present-day invoice counters.
         outstanding=[]
@@ -732,3 +735,5 @@ projects.install(sys.modules[__name__])
 migration.install(sys.modules[__name__])
 
 workforce.install(sys.modules[__name__])
+
+studio.install(sys.modules[__name__])

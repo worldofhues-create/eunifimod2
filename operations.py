@@ -228,6 +228,8 @@ def install(a):
             row.update(end=end,status='administratively_closed',elapsed_seconds=None,correction=clean(d.get('reason',''),500));save(c,'attendance',row);audit(c,who,'work.attendance.correct',row['id']);return row
 
     def submit_time(c,d,e,who):
+        import studio
+        studio.enforce(c,'timesheet',d)
         dt=actual_date(d.get('date'),now());st=bounds_int(d.get('start_min'),0,1439);end=bounds_int(d.get('end_min'),1,1440);br=bounds_int(d.get('break_minutes',0),0,1439);minutes=end-st-br
         if minutes<=0 or dt<e['start']:raise Invalid('Invalid work interval or employment date.')
         if any(t['employee_id']==e['id'] and t['date']==dt and t['status']!='rejected' and t['start_min']<end and t['end_min']>st for t in all_of(c,'timesheet')):raise Invalid('Overlapping submitted work interval.')
