@@ -1,5 +1,6 @@
 """R11: reviewed domestic service tax assessments and purchase accounting.
 No embedded rate table, no statutory invoice issuance, no returns/ITC claims.
+R12 adds reviewed supplier withholding, book ITC reversals and reconciled deposits.
 Rules and evidence are entity-scoped. All amounts are integer paise.
 """
 import hashlib, io, json, re
@@ -99,7 +100,7 @@ def assessment(c,inv,d,issuer):
 
 def purchase(c,d,issuer,now):
     confirm(d)
-    if d.get('scope')!='domestic_forward_charge_non_sez' or d.get('withholding')!='reviewed_no_tds':raise Invalid('Only ordinary domestic forward-charge purchases with separately reviewed no-TDS treatment are supported.')
+    if d.get('scope')!='domestic_forward_charge_non_sez' or d.get('withholding') not in ('reviewed_no_tds','reviewed_tds_at_credit'):raise Invalid('Only ordinary domestic forward-charge purchases with independently reviewed withholding treatment are supported.')
     v=by_id(c,'vendor',d.get('vendor_id'))
     if not v or v['status']!='active':raise Invalid('Active vendor required.')
     dt=actual(d.get('date'),now);due=iso(d.get('due_date'));ref=clean(d.get('reference',''),100);supplier=gstin(d.get('supplier_gstin'));recipient=gstin(issuer);pos=state(d.get('place_of_supply'));base=money(d.get('base'));gr=rule(c,d.get('gst_rule_id'),'gst',dt)
@@ -110,7 +111,19 @@ def purchase(c,d,issuer,now):
     if by_ref(c,'vendor_bill',key) or any(x['vendor_key']==key and x['status']!='rejected' for x in all_of(c,'statutory_purchase')):raise Invalid('Supplier invoice already recorded or awaiting review.')
     if any(x.get('supplier_gstin')==supplier and x['reference'].casefold()==ref.casefold() and x['status']!='rejected' for x in all_of(c,'statutory_purchase')):raise Invalid('Duplicate supplier GSTIN and invoice reference.')
     if any(x['document_sha']==e['sha'] and x['status']!='rejected' for x in all_of(c,'statutory_purchase')):raise Invalid('Supplier document already used.')
-    return dict(vendor_id=v['id'],vendor_name=v['name'],vendor_key=key,date=dt,due_date=due,reference=ref,supplier_gstin=supplier,recipient_gstin=recipient,place_of_supply=pos,base=base,gst=comp,gross=base+comp['total'],gst_rule_id=gr['id'],sac=gr['code'],document_id=e['id'],document_sha=e['sha'],withholding_basis=clean(d.get('withholding_basis',''),800),description=clean(d.get('description',''),500),status='pending')
+    withholding=supplier_withholding(c,d,dt,base,base+comp['total'],supplier)
+    return dict(**withholding,vendor_id=v['id'],vendor_name=v['name'],vendor_key=key,date=dt,due_date=due,reference=ref,supplier_gstin=supplier,recipient_gstin=recipient,place_of_supply=pos,base=base,gst=comp,gross=base+comp['total'],gst_rule_id=gr['id'],sac=gr['code'],document_id=e['id'],document_sha=e['sha'],withholding_basis=clean(d.get('withholding_basis',''),800),description=clean(d.get('description',''),500),status='pending')
+
+def supplier_withholding(c,d,dt,base,gross,supplier):
+    if d.get('withholding')=='reviewed_no_tds':
+        if any(d.get(k) for k in ('tds_rule_id','tds_document_id','tds_deposit_due','tds_amount')):raise Invalid('No-TDS purchase cannot contain withholding instructions.')
+        return dict(withholding='reviewed_no_tds',withheld=0)
+    if d.get('withholding')!='reviewed_tds_at_credit' or d.get('no_earlier_credit_or_payment') is not True or d.get('applicability_reviewed') is not True:raise Invalid('Confirm actual deduction at first credit and reviewed applicability, thresholds and payee status. Advances and later corrections are not supported.')
+    tr=rule(c,d.get('tds_rule_id'),'tds',dt);e=evidence(c,d.get('tds_document_id'),'withholding');due=iso(d.get('tds_deposit_due'));amt=pct(base if tr['basis']=='taxable_value' else gross,tr['rate'])
+    if due<dt or not 0<amt<gross or money(d.get('tds_amount'))!=amt:raise Invalid('Reviewed deposit due date and exact positive withholding are required.')
+    if clean(d.get('supplier_pan',''),10).upper()!=supplier[2:12]:raise Invalid('Reviewed PAN must match supplier GSTIN.')
+    return dict(withholding='reviewed_tds_at_credit',withheld=amt,tds_rule_id=tr['id'],tds_document_id=e['id'],tds_document_sha=e['sha'],tds_deposit_due=due,tds_act=tr['act'],tds_code=tr['code'],tds_rate=tr['rate'],tds_basis=tr['basis'],supplier_pan=supplier[2:12],no_earlier_credit_or_payment=True,applicability_reviewed=True)
+
 
 def summary(c,start,end):
     purchases=[x for x in all_of(c,'statutory_purchase') if x['status']=='approved' and start<=x['date']<=end]
@@ -131,11 +144,11 @@ def install(a):
     @app.get('/api/statutory')
     def overview(r:Request):
         actor(r)
-        with tx() as c:return dict(issuer_gstin=issuer(),documents=all_of(c,'statutory_document'),rules=all_of(c,'statutory_rule'),assessments=all_of(c,'statutory_assessment'),purchases=all_of(c,'statutory_purchase'),itc_reviews=all_of(c,'statutory_itc'),qualification='Reviewed domestic service accounting candidate; no statutory invoice issuance, filing or ITC claim.')
+        with tx() as c:return dict(issuer_gstin=issuer(),documents=all_of(c,'statutory_document'),rules=all_of(c,'statutory_rule'),assessments=all_of(c,'statutory_assessment'),purchases=all_of(c,'statutory_purchase'),itc_reviews=all_of(c,'statutory_itc'),itc_reversals=all_of(c,'statutory_itc_reversal'),tds_deposits=all_of(c,'statutory_tds_deposit'),qualification='Reviewed domestic service accounting candidate; no statutory invoice issuance, filing or ITC claim.')
     @app.post('/api/statutory/documents')
     async def upload(r:Request,file:UploadFile=File(...)):
         who=actor(r);f=await r.form();kind=f.get('kind');ref=clean(f.get('reference',''),180);data=await file.read(a.MAX_UPLOAD+1)
-        if kind not in ('rule','supplier_invoice','gstr2b') or len(data)>a.MAX_UPLOAD or not data.startswith(b'%PDF'):raise Invalid('Upload a relevant PDF under 10 MB.')
+        if kind not in ('rule','supplier_invoice','gstr2b','withholding','tds_challan','itc_reversal') or len(data)>a.MAX_UPLOAD or not data.startswith(b'%PDF'):raise Invalid('Upload a relevant PDF under 10 MB.')
         try:
             p=PdfReader(io.BytesIO(data),strict=True)
             if p.is_encrypted or not 1<=len(p.pages)<=150:raise ValueError()
@@ -187,8 +200,12 @@ def install(a):
                 e=evidence(c,row['document_id'],'supplier_invoice');v=a.must(c,'vendor',row['vendor_id']);gr=rule(c,row['gst_rule_id'],'gst',row['date'])
                 if e['sha']!=row['document_sha'] or v['status']!='active' or gstin(issuer())!=row['recipient_gstin'] or gst_amount(row['base'],gr['rate'],row['supplier_gstin'][:2],row['place_of_supply'])!=row['gst']:raise Invalid('Purchase facts changed; review again.')
                 if by_ref(c,'vendor_bill',row['vendor_key']):raise Invalid('Supplier invoice already booked.')
-                b=add(c,'vendor_bill',dict(vendor_id=v['id'],vendor_name=v['name'],reference=row['reference'],date=row['date'],due_date=row['due_date'],amount=row['gross'],balance=row['gross'],description=row['description'],evidence='Reviewed supplier document '+e['sha'],tax_treatment='gst_gross_expensed_pending_itc',status='open',statutory_purchase_id=id),row['vendor_key'])
-                j=books.post(c,'vendor_bill','vendor_bill:'+b['id'],row['date'],[books.line('5200',row['gross']),books.line('2100',credit=row['gross'],party=v['id'])],who,'Reviewed supplier invoice '+row['reference']);row.update(bill_id=b['id'],journal_id=j['id']);save(c,'statutory_purchase',row)
+                withheld=row.get('withheld',0)
+                if withheld:
+                    tr=rule(c,row['tds_rule_id'],'tds',row['date']);we=evidence(c,row['tds_document_id'],'withholding')
+                    if we['sha']!=row['tds_document_sha'] or tr['act']!=row['tds_act'] or tr['code']!=row['tds_code'] or tr['basis']!=row['tds_basis'] or tr['rate']!=row['tds_rate'] or pct(row['base'] if tr['basis']=='taxable_value' else row['gross'],tr['rate'])!=withheld:raise Invalid('Withholding facts changed; review again.')
+                b=add(c,'vendor_bill',dict(vendor_id=v['id'],vendor_name=v['name'],reference=row['reference'],date=row['date'],due_date=row['due_date'],amount=row['gross'],withheld=withheld,balance=row['gross']-withheld,description=row['description'],evidence='Reviewed supplier document '+e['sha'],tax_treatment='gst_gross_expensed_pending_itc',status='open',statutory_purchase_id=id),row['vendor_key'])
+                j=books.post(c,'vendor_bill','vendor_bill:'+b['id'],row['date'],[books.line('5200',row['gross']),books.line('2100',credit=row['gross']-withheld,party=v['id']),books.line('2310',credit=withheld,party=v['id'])],who,'Reviewed supplier invoice '+row['reference']);row.update(bill_id=b['id'],journal_id=j['id']);save(c,'statutory_purchase',row)
             return row
     @app.post('/api/statutory/itc')
     def prepare_itc(r:Request,d:dict):

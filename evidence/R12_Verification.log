@@ -1,0 +1,174 @@
+
+=== test_finance ===
+..                                                                       [100%]
+2 passed in 3.99s
+PASS
+
+=== test_operations ===
+.                                                                        [100%]
+1 passed in 3.24s
+PASS
+
+=== test_controls ===
+.                                                                        [100%]
+1 passed in 2.24s
+PASS
+
+=== test_adjustments ===
+.                                                                        [100%]
+1 passed in 7.58s
+PASS
+
+=== test_migration ===
+.                                                                        [100%]
+1 passed in 3.06s
+PASS
+
+=== test_workforce ===
+.                                                                        [100%]
+1 passed in 1.72s
+PASS
+
+=== test_studio ===
+.                                                                        [100%]
+1 passed in 1.71s
+PASS
+
+=== test_foundation ===
+..                                                                       [100%]
+2 passed in 7.34s
+PASS
+
+=== test_instances ===
+....                                                                     [100%]
+4 passed in 41.45s
+PASS
+
+=== test_statutory ===
+.                                                                        [100%]
+1 passed in 2.04s
+PASS
+
+=== test_tax_settlement ===
+.                                                                        [100%]
+1 passed in 1.75s
+PASS
+
+=== live.js ===
+
+PASS
+
+=== static/workforce.js ===
+
+PASS
+
+=== static/control.js ===
+
+PASS
+
+=== browser_studio ===
+Studio width 1440 PASS
+Studio width 768 PASS
+Studio width 390 PASS
+Studio width 320 PASS
+Config, field policy, preview, themes: PASS
+Entity settings width 1440 PASS
+Entity settings width 768 PASS
+Entity settings width 390 PASS
+Entity settings width 320 PASS
+Statutory workspace width 1440 PASS
+Statutory workspace width 768 PASS
+Statutory workspace width 390 PASS
+Statutory workspace width 320 PASS
+PASS
+
+=== browser_control ===
+Control owner width 1440 PASS
+Control owner width 768 PASS
+Control owner width 390 PASS
+Control owner width 320 PASS
+Invite, governance, proposal, reviewer posting: PASS
+PASS
+
+[
+  {
+    "check": "test_finance",
+    "exit_code": 0,
+    "seconds": 7.34
+  },
+  {
+    "check": "test_operations",
+    "exit_code": 0,
+    "seconds": 6.63
+  },
+  {
+    "check": "test_controls",
+    "exit_code": 0,
+    "seconds": 5.48
+  },
+  {
+    "check": "test_adjustments",
+    "exit_code": 0,
+    "seconds": 10.51
+  },
+  {
+    "check": "test_migration",
+    "exit_code": 0,
+    "seconds": 6.01
+  },
+  {
+    "check": "test_workforce",
+    "exit_code": 0,
+    "seconds": 4.69
+  },
+  {
+    "check": "test_studio",
+    "exit_code": 0,
+    "seconds": 4.71
+  },
+  {
+    "check": "test_foundation",
+    "exit_code": 0,
+    "seconds": 10.09
+  },
+  {
+    "check": "test_instances",
+    "exit_code": 0,
+    "seconds": 43.67
+  },
+  {
+    "check": "test_statutory",
+    "exit_code": 0,
+    "seconds": 4.96
+  },
+  {
+    "check": "test_tax_settlement",
+    "exit_code": 0,
+    "seconds": 4.42
+  },
+  {
+    "check": "live.js",
+    "exit_code": 0,
+    "seconds": 0.02
+  },
+  {
+    "check": "static/workforce.js",
+    "exit_code": 0,
+    "seconds": 0.02
+  },
+  {
+    "check": "static/control.js",
+    "exit_code": 0,
+    "seconds": 0.02
+  },
+  {
+    "check": "browser_studio",
+    "exit_code": 0,
+    "seconds": 6.18
+  },
+  {
+    "check": "browser_control",
+    "exit_code": 0,
+    "seconds": 3.85
+  }
+]

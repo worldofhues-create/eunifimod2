@@ -672,13 +672,17 @@ def compute_cfo(month,connection=None):
         data['tax_exceptions']=[dict(invoice_id=x['invoice_id'],ref=x['ref'],expected_tds=x['expected_tds'],recorded_tds=x['tds'],gst=x['gst'],official_match='not_verified',gst_evidence=reconciliation.tax_summary(c,x['invoice_id'],'gst',x['gst'],min(last,today()).isoformat()),tds_evidence=reconciliation.tax_summary(c,x['invoice_id'],'tds',x['tds'],min(last,today()).isoformat())) for x in outstanding if x['expected_tds'] or x['tds'] or x['gst']]
         data['exceptions']+=['Approved time costs and assumptions are management estimates; complete cost allocation, capacity and forecast inputs still require qualification.','GST/TDS official reconciliation is not connected.','No approved board pack may be issued from this provisional dataset.']
         data['statutory_book_summary']=statutory.summary(c,data['start'],data['end'])
+        data['statutory_book_summary'].update(tax_settlement.balance_summary(c,data['start'],data['end'],{x['account']:x['closing'] for x in data['trial_balance']}))
+        for key in ('tds_control','itc_control'):
+            if not data['statutory_book_summary'][key]['reconciled']:data['exceptions'].append('Reviewed tax subledger differs from book control: '+key)
+        if data['statutory_book_summary']['tds_overdue']:data['exceptions'].append('Reviewed withholding principal is past its configured deposit due date.')
         data['instance']=INSTANCE.public();data['month']=month;data['as_of']=min(last,today()).isoformat();work=operations.work_metrics(c,data['start'],data['end']);data['workforce']=work;data['utilisation']=work['utilisation_pct'];
         for cl in data['clients']:
             alloc=work['allocation'].get(cl['client_id']);cl['allocated_cost']=alloc['allocated_cost'] if alloc else None;cl['unpriced_minutes']=alloc['unpriced_minutes'] if alloc else None;cl['contribution']=None # work allocation is incomplete until all cost sources are qualified
         candidates=[x for x in all_of(c,'forecast') if x['as_of']==data['as_of']];data['forecast']=candidates[-1] if candidates else None;
         if data['forecast'] and (data['forecast']['opening_cash']!=data['cash_flow']['closing'] or data['forecast']['unmapped']!=data['cash_flow']['unmapped']):data['exceptions'].append('Forecast snapshot is stale relative to the current books; regenerate assumptions before decisions.')
         data['recommendations']=['Reconcile unmapped bank movements to verified bank evidence.','Review deferred revenue against accepted service delivery.','Resolve statutory evidence exceptions before close.']
-        asof=data['as_of'];vendor_bills=[x for x in all_of(c,'vendor_bill') if x['date']<=asof];vendor_payments=[x for x in all_of(c,'vendor_payment') if x['date']<=asof];data['payables']=[dict(vendor=x['vendor_name'],reference=x['reference'],due_date=x['due_date'],open=x['amount']-sum(p['amount'] for p in vendor_payments if p['bill_id']==x['id'])) for x in vendor_bills];ap_book=-next(x['closing'] for x in data['trial_balance'] if x['account']=='2100');data['payable_control']={'book':ap_book,'subledger':sum(x['open'] for x in data['payables'])};data['payable_control']['reconciled']=data['payable_control']['book']==data['payable_control']['subledger']
+        asof=data['as_of'];vendor_bills=[x for x in all_of(c,'vendor_bill') if x['date']<=asof];vendor_payments=[x for x in all_of(c,'vendor_payment') if x['date']<=asof];data['payables']=[dict(vendor=x['vendor_name'],reference=x['reference'],due_date=x['due_date'],open=x['amount']-x.get('withheld',0)-sum(p['amount'] for p in vendor_payments if p['bill_id']==x['id'])) for x in vendor_bills];ap_book=-next(x['closing'] for x in data['trial_balance'] if x['account']=='2100');data['payable_control']={'book':ap_book,'subledger':sum(x['open'] for x in data['payables'])};data['payable_control']['reconciled']=data['payable_control']['book']==data['payable_control']['subledger']
         if not data['payable_control']['reconciled']:data['exceptions'].append('Accounts payable control balance differs from recorded vendor bills; review historical journals.')
         overdue=sum(x['open'] for x in data['payables'] if x['due_date']<asof)
         if overdue>0:data['recommendations'].append('Review overdue vendor obligations of '+fmt(overdue)+' against cash availability.')
@@ -723,6 +727,8 @@ def cfo_snapshot_pdf(r:Request,id:str):
         sections.append(dict(title='09 / Adjustment controls',heads=['Control','Book','Subledger','Status'],rows=[[n,fmt(x['book']),fmt(x['subledger']),'Reconciled' if x['reconciled'] else 'Review'] for n,x in [('Receivables',d['ar_control']),('Customer refunds payable',d['refund_control'])]]))
     if d.get('statutory_book_summary'):
         st=d['statutory_book_summary'];sections.append(dict(title='10 / Reviewed supplier GST and book ITC (not statutory claim)',heads=['Component','Reviewed supplier GST','Book ITC reclassified'],rows=[[k.upper(),fmt(st['purchase_tax'][k]),fmt(st['book_itc_reclassified'][k])] for k in ('cgst','sgst','igst','total')]))
+    if d.get('statutory_book_summary',{}).get('tds_control') is not None:
+        st=d['statutory_book_summary'];sections.append(dict(title='11 / Reviewed withholding and book credit controls',heads=['Measure','Amount / status'],rows=[['Withheld in period',fmt(st['tds_withheld'])],['Deposited principal in period',fmt(st['tds_deposited'])],['Withholding outstanding',fmt(st['tds_open'])],['Past reviewed due date',fmt(st['tds_overdue'])],['Book ITC reversed in period',fmt(st['itc_reversed']['total'])],['Withholding control','Reconciled' if st['tds_control']['reconciled'] else 'Review required'],['Book input credit control','Reconciled' if st['itc_control']['reconciled'] else 'Review required']]))
     return Response(report_pdf('Monthly CFO snapshot',d['month']+' / As of '+d['as_of']+' / Entity '+d.get('instance',{}).get('entity_id','primary')+' / Snapshot '+row['sha'][:16],sections,'PROVISIONAL — not an approved Board report or statutory accounts. No data from the illustrative template is used.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="cfo-provisional.pdf"'})
 
 @app.get('/api/portal/statement.pdf')
@@ -764,3 +770,5 @@ identity.install(sys.modules[__name__])
 
 import statutory
 statutory.install(sys.modules[__name__])
+import tax_settlement
+tax_settlement.install(sys.modules[__name__])

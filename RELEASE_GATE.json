@@ -1,6 +1,6 @@
 {
-  "release": "R11-indian-statutory-review",
-  "qualification_scope": "R10 dedicated entity local controls plus reviewed domestic service GST/TDS assessment, supplier accounting and book ITC synthetic workflows",
+  "release": "R12-reviewed-tax-settlement",
+  "qualification_scope": "R11 local workflows plus reviewed supplier deduction at first credit, statement-backed principal-only deposits, partial component book ITC reversals and cutoff controls",
   "production_qualified": false,
   "production_mode_blocked": true,
   "postgresql_qualified": false,
@@ -9,7 +9,7 @@
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "canonical R10 61c8d5c plus R11 statutory review",
+  "source": "canonical R11 2811056 plus reviewed supplier withholding, principal deposits and book ITC reversals",
   "open_gates": [
     "actual PostgreSQL DDL, concurrency, full application regression and least-privilege role tests",
     "PostgreSQL backup, recovery, schema upgrade and production security qualification",
@@ -21,5 +21,8 @@
   ],
   "statutory_review_local_qualified": true,
   "statutory_tax_compliance_qualified": false,
-  "statutory_filing_enabled": false
+  "statutory_filing_enabled": false,
+  "supplier_withholding_local_qualified": true,
+  "tds_deposit_local_qualified": true,
+  "book_itc_reversal_local_qualified": true
 }

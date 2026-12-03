@@ -37,7 +37,7 @@ def close_review(c,month,now):
     s=books.statements(c,start,end);tb={x['account']:x['closing'] for x in s['trial_balance']}; blockers=[]
     if s['debits']!=s['credits'] or not s['balance_sheet']['balanced']:blockers.append('Unbalanced books.')
     inv=[x for x in all_of(c,'invoice') if x['status']=='issued' and x['issue_date']<=end];payments=[p for p in all_of(c,'payment') if p['status']=='confirmed' and p['received_date']<=end];ar=sum(x['gross']-sum(p['amount']+p['tds'] for p in payments if p['invoice_id']==x['id'])-adjustments.applied(c,x['id'],end) for x in inv)
-    bills=[x for x in all_of(c,'vendor_bill') if x['date']<=end];vp=[p for p in all_of(c,'vendor_payment') if p['date']<=end];ap=sum(x['amount']-sum(p['amount'] for p in vp if p['bill_id']==x['id']) for x in bills)
+    bills=[x for x in all_of(c,'vendor_bill') if x['date']<=end];vp=[p for p in all_of(c,'vendor_payment') if p['date']<=end];ap=sum(x['amount']-x.get('withheld',0)-sum(p['amount'] for p in vp if p['bill_id']==x['id']) for x in bills)
     if ar!=tb['1200']:blockers.append('Receivable control differs from subledger.')
     if adjustments.refund_total(c,end)!=-tb['2220']:blockers.append('Customer refund liability differs from subledger.')
     if ap!=-tb['2100']:blockers.append('Payable control differs from subledger.')
@@ -55,7 +55,11 @@ def close_review(c,month,now):
     if any(x['status']=='draft' and x['issue_date']<=end for x in all_of(c,'invoice')):blockers.append('Unissued invoice drafts in or before period.')
     if any(p['status']=='reported' and p['received_date']<=end for p in all_of(c,'payment')):blockers.append('Unconfirmed payment evidence in or before period.')
     if any(p['status']=='pending' and p['date']<=end for p in all_of(c,'journal_proposal')):blockers.append('Independent journal review remains pending in or before period.')
-    if any(p['status']=='pending' and p['date']<=end for kind in ('statutory_assessment','statutory_purchase','statutory_itc') for p in all_of(c,kind)):blockers.append('Statutory accounting review remains pending in or before period.')
+    if any(p['status']=='pending' and p['date']<=end for kind in ('statutory_assessment','statutory_purchase','statutory_itc','statutory_tds_deposit','statutory_itc_reversal') for p in all_of(c,kind)):blockers.append('Statutory accounting review remains pending in or before period.')
+    import tax_settlement
+    tax=tax_settlement.balance_summary(c,start,end,tb)
+    if not tax['tds_control']['reconciled']:blockers.append('Reviewed supplier withholding control differs from subledger.')
+    if not tax['itc_control']['reconciled']:blockers.append('Reviewed book input credit control differs from subledger.')
     return dict(month=month,through=end,ar=ar,ap=ap,blockers=blockers,report=s,qualification='Administrative posting freeze only; not statutory close or confirmation of opening balances, tax or payroll compliance.')
 
 def install(a):
