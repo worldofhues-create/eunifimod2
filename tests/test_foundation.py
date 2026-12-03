@@ -6,6 +6,8 @@ pw='synthetic-owner-password';salt=b'9'*16;os.environ['ADMIN_PASSWORD_HASH']=sal
 import pytest
 from sqlalchemy import select,insert,update,delete,func,text
 from sqlalchemy.exc import IntegrityError,DBAPIError
+from fixture_database import configure as configure_fixture_database
+configure_fixture_database()
 from fastapi.testclient import TestClient
 from store import tx,all_of,by_ref,add,records,journals,journal_lines,TENANT
 import app as a,books
@@ -65,7 +67,7 @@ def test_named_authority_and_database_seal(monkeypatch):
         with tx() as c:c.execute(insert(journal_lines).values(tenant=TENANT,journal_id=posted['id'],ordinal=8,account='1100',debit=100,credit=0))
     def header(c,id):c.execute(insert(journals).values(id=id,tenant=TENANT,ref=id,created=1,date=now,source='manual',total=100,actor='synthetic',memo='test',flow='operating',sealed=False))
     def line(c,id,i,account,d,cr):c.execute(insert(journal_lines).values(tenant=TENANT,journal_id=id,ordinal=i,account=account,debit=d,credit=cr))
-    for mode in ['unbalanced','unsealed','unknown','fractional']:
+    for mode in ['unbalanced','unsealed','unknown']+(['fractional'] if a.engine.dialect.name=='sqlite' else []):
         id=str(uuid.uuid4())
         with pytest.raises(DBAPIError):
             with tx() as c:
@@ -80,6 +82,7 @@ def test_named_authority_and_database_seal(monkeypatch):
     with tx() as c:assert len(all_of(c,'journal'))==2
 
 
+@pytest.mark.skipif(bool(os.getenv('HCF_TEST_APP_DATABASE_URL')),reason='Legacy raw SQLite conversion is qualified separately')
 def test_offline_legacy_migration(tmp_path):
     # Create exact legacy tables and two journals, one invalid, without importing R09 store.
     db=tmp_path/'finance.db';raw=sqlite3.connect(db);raw.execute('CREATE TABLE finance_records (id VARCHAR(36) PRIMARY KEY, tenant VARCHAR(64) NOT NULL, kind VARCHAR(32) NOT NULL, ref VARCHAR(200) NOT NULL, data JSON NOT NULL, created BIGINT NOT NULL, UNIQUE(tenant,kind,ref))')

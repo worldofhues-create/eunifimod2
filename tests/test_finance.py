@@ -1,6 +1,8 @@
 import os, tempfile, hashlib, secrets, re, io
 from pathlib import Path
 os.environ['DATA_DIR']=tempfile.mkdtemp();os.environ['COOKIE_SECURE']='0';os.environ['SESSION_KEY']='a'*64;os.environ['ADMIN_EMAIL']='admin@example.test';pw='not-a-real-test-password';salt=b'0'*16;os.environ['ADMIN_PASSWORD_HASH']=salt.hex()+':'+hashlib.scrypt(pw.encode(),salt=salt,n=2**14,r=8,p=1).hex();os.environ['ISSUER_NAME']='Hue Cycle Labs / TEST';os.environ['ISSUER_ADDRESS']='Test address';os.environ['ISSUER_EMAIL']='billing@example.test';os.environ['ISSUER_PAN']='TEST-ONLY';os.environ['INVOICE_START']='41'
+from fixture_database import configure as configure_fixture_database
+configure_fixture_database()
 from fastapi.testclient import TestClient
 from docx import Document
 from pypdf import PdfReader

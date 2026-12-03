@@ -4,6 +4,8 @@ from datetime import date,datetime,timezone
 os.environ.update(DATA_DIR=tempfile.mkdtemp(),COOKIE_SECURE='0',SESSION_KEY='a'*64,ADMIN_EMAIL='studio@example.test',APP_ENV='development',SCHEDULER_ENABLED='0',AUTOMATION_ENABLED='0',WORKFORCE_AUTOMATION_ENABLED='0',STUDIO_AUTOMATION_ENABLED='0',TZ_NAME='Asia/Kolkata')
 os.environ.pop('DATABASE_URL',None)
 pw='studio-fixture-password';salt=b'8'*16;os.environ['ADMIN_PASSWORD_HASH']=salt.hex()+':'+hashlib.scrypt(pw.encode(),salt=salt,n=2**14,r=8,p=1).hex()
+from fixture_database import configure as configure_fixture_database
+configure_fixture_database()
 from fastapi.testclient import TestClient
 from store import tx,add,save,all_of,by_id,by_ref
 import app as a,studio,migration,projects,operations,books

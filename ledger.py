@@ -133,13 +133,18 @@ def read(c,h,l,tenant,id=None,ref=None):
     for v in c.execute(q.order_by(l.c.journal_id,l.c.ordinal)).mappings():lines[v.journal_id].append({k:v[k] for k in ('account','debit','credit','party')})
     return [{'id':r.id,'ref':r.ref,**{k:r[k] for k in FIELDS},'lines':lines[r.id]} for r in rows]
 
-def initialise(c,h,l,domain,chart,records,tenant,allow_migrate):
-    if not c.execute(select(domain.c.sealed).where(domain.c.sealed==True)).first():c.execute(insert(domain).values(sealed=True))
+def initialise(c,h,l,domain,chart,records,tenant,allow_migrate,install=True):
+    if not c.execute(select(domain.c.sealed).where(domain.c.sealed==True)).first():
+        if not install:raise RuntimeError('Missing journal seal domain; offline schema repair required.')
+        c.execute(insert(domain).values(sealed=True))
     existing={r.account:(r.name,r.type,r.group_name) for r in c.execute(select(chart).where(chart.c.tenant==tenant)).mappings()}
     if set(existing)-set(CHART) or any(v!=CHART[k] for k,v in existing.items()):raise RuntimeError('Chart migration requires review.')
     for code,v in CHART.items():
-        if code not in existing:c.execute(insert(chart).values(tenant=tenant,account=code,name=v[0],type=v[1],group_name=v[2]))
-    for statement in SQLITE if c.dialect.name=='sqlite' else POSTGRES:c.exec_driver_sql(statement)
+        if code not in existing:
+            if not install:raise RuntimeError('Missing chart account; offline schema migration required.')
+            c.execute(insert(chart).values(tenant=tenant,account=code,name=v[0],type=v[1],group_name=v[2]))
+    if install:
+        for statement in SQLITE if c.dialect.name=='sqlite' else POSTGRES:c.exec_driver_sql(statement)
     if c.execute(select(h.c.id).where(h.c.tenant==tenant,h.c.sealed==False)).first():raise RuntimeError('Unsealed journal found; offline integrity review required.')
     legacy=list(c.execute(select(records).where(records.c.tenant==tenant,records.c.kind=='journal')).mappings())
     if not legacy:return 0

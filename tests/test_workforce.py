@@ -2,6 +2,8 @@ import os, tempfile, hashlib, re, io
 from datetime import datetime,date,timedelta,timezone
 from zoneinfo import ZoneInfo
 os.environ['DATA_DIR']=tempfile.mkdtemp();os.environ['COOKIE_SECURE']='0';os.environ['SESSION_KEY']='a'*64;os.environ['ADMIN_EMAIL']='workforce@example.test';pw='synthetic-password-for-tests';salt=b'6'*16;os.environ['ADMIN_PASSWORD_HASH']=salt.hex()+':'+hashlib.scrypt(pw.encode(),salt=salt,n=2**14,r=8,p=1).hex();os.environ['TZ_NAME']='Asia/Kolkata';os.environ['SCHEDULER_ENABLED']='0';os.environ['AUTOMATION_ENABLED']='0';os.environ['WORKFORCE_AUTOMATION_ENABLED']='0'
+from fixture_database import configure as configure_fixture_database
+configure_fixture_database()
 from fastapi.testclient import TestClient
 from store import tx,add,all_of,by_id
 import app as a

@@ -2,6 +2,8 @@
 import os,tempfile,hashlib,re,io
 from datetime import date
 os.environ['DATA_DIR']=tempfile.mkdtemp();os.environ['COOKIE_SECURE']='0';os.environ['SESSION_KEY']='d'*64;os.environ['ADMIN_EMAIL']='controls@example.test';pw='controls-fixture-password';salt=b'3'*16;os.environ['ADMIN_PASSWORD_HASH']=salt.hex()+':'+hashlib.scrypt(pw.encode(),salt=salt,n=2**14,r=8,p=1).hex();os.environ.update(ISSUER_NAME='Hue Cycle / TEST',ISSUER_ADDRESS='Synthetic',ISSUER_EMAIL='billing@example.test',ISSUER_PAN='TEST')
+from fixture_database import configure as configure_fixture_database
+configure_fixture_database()
 from fastapi.testclient import TestClient
 from docx import Document
 from store import tx,all_of

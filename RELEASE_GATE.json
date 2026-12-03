@@ -1,20 +1,22 @@
 {
-  "release": "R09-accounting-authority",
-  "qualification_scope": "single-entity synthetic local SQLite and offline browser tests",
+  "release": "R10-dedicated-entity-foundation",
+  "qualification_scope": "dedicated per-entity SQLite synthetic workflows, offline restore and responsive local browser tests",
   "production_qualified": false,
+  "production_mode_blocked": true,
   "postgresql_qualified": false,
-  "multi_tenant_qualified": false,
+  "shared_database_multi_tenant_qualified": false,
+  "dedicated_entity_local_qualified": true,
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "canonical R08 reconstructed Git bundle plus R09 accounting and authority controls",
+  "source": "canonical R09 597b5f2 plus dedicated binding and qualification work",
   "open_gates": [
-    "real PostgreSQL DDL, concurrency and full application regression",
-    "multi-entity and tenant isolation, operational relational schema and granular permissions",
-    "least-privilege DB roles, all-source financial authorisation and security qualification",
-    "independent backups and recovery drills, private remote CI",
-    "Indian statutory finance, payroll, banking and live provider integrations",
-    "actual historical data migration and reconciliation",
-    "complete CFO Studio, FP&A, autonomous Hues and global accounting"
+    "actual PostgreSQL DDL, concurrency, full application regression and least-privilege role tests",
+    "PostgreSQL backup, recovery, schema upgrade and production security qualification",
+    "shared identity and granular all-source authorisation, relational operational subledgers, group consolidation and multi-currency",
+    "Indian statutory accounting, tax, payroll, multi-bank and live providers",
+    "historical company-data migration and reconciliation",
+    "complete CFO Studio, FP&A, autonomous Hues, external interfaces and global accounting",
+    "private remote source/CI, infrastructure and business pilot"
   ]
 }

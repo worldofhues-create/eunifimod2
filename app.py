@@ -11,8 +11,8 @@ from pypdf import PdfReader
 from docx import Document
 import requests
 from engine import Invalid, money, rate, calculate, iso, month_date, clean, email, bounds_int, check_evidence
-if os.getenv('HCF_LEDGER_OFFLINE_MIGRATION')=='1':raise RuntimeError('Offline ledger migration must run separately with web workers stopped.')
-from store import tx, all_of, by_id, by_ref, add, save, blob, get_blob, audit, sec_get, sec_set, sec_del, engine
+if os.getenv('HCF_LEDGER_OFFLINE_MIGRATION')=='1' or os.getenv('HCF_INSTANCE_OFFLINE_ACTION'):raise RuntimeError('Offline ledger migration must run separately with web workers stopped.')
+from store import tx, all_of, by_id, by_ref, add, save, blob, get_blob, audit, sec_get, sec_set, sec_del, engine, INSTANCE
 import mail
 import books
 import operations
@@ -35,7 +35,9 @@ MAX_UPLOAD=10*1024*1024
 STOP=threading.Event()
 
 def today():return datetime.now(ZoneInfo(os.getenv('TZ_NAME','Asia/Kolkata'))).date()
-def digest(t):return hmac.new(SESSION_KEY.encode(),t.encode(),hashlib.sha256).hexdigest()
+def digest(t):
+    scoped=t if INSTANCE.legacy else INSTANCE.instance_id+':'+t
+    return hmac.new(SESSION_KEY.encode(),scoped.encode(),hashlib.sha256).hexdigest()
 def password_ok(p):
     try:
         salt,expected=PASSWORD.split(':');got=hashlib.scrypt(p.encode(),salt=bytes.fromhex(salt),n=2**14,r=8,p=1).hex();return hmac.compare_digest(got,expected)
@@ -95,7 +97,7 @@ def contract_pages(name,data):
     return pages
 
 def next_ref(c,kind,prefix):
-    fy=today().year if today().month>=4 else today().year-1;year=f'{fy%100:02d}{(fy+1)%100:02d}';refprefix=f'HCL/{prefix}/{year}/';seq=[int(x['ref'].split('/')[-1]) for x in all_of(c,kind) if x['ref'].startswith(refprefix) and x['ref'].split('/')[-1].isdigit()];start=int(os.getenv('INVOICE_START','1')) if kind=='invoice' else 1
+    fy=today().year if today().month>=4 else today().year-1;year=f'{fy%100:02d}{(fy+1)%100:02d}';refprefix=f'{INSTANCE.document_series}/{prefix}/{year}/';seq=[int(x['ref'].split('/')[-1]) for x in all_of(c,kind) if x['ref'].startswith(refprefix) and x['ref'].split('/')[-1].isdigit()];start=int(os.getenv('INVOICE_START','1')) if kind=='invoice' else 1
     return refprefix+f'{max([start-1]+seq)+1:04d}'
 
 def base_doc(title,ref,date_,party,period,desc,rows,highlight,amount,extra=None,left='',right='',draft=False,due=None):
@@ -195,6 +197,12 @@ async def lifespan(app):
 app=FastAPI(title='Hue Cycle Finance',docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
 @app.middleware('http')
 async def protect(request,call_next):
+    # Do not use forwarded host or a request-selected tenant. Bind to the configured origin.
+    if INSTANCE.host and request.headers.get('host','').lower()!=INSTANCE.host:
+        return JSONResponse({'detail':'Host not permitted.'},421,headers={'Cache-Control':'no-store'})
+    if INSTANCE.origin and request.method not in ('GET','HEAD','OPTIONS'):
+        if request.headers.get('origin') not in (None,INSTANCE.origin) or request.headers.get('sec-fetch-site')=='cross-site':
+            return JSONResponse({'detail':'Origin not permitted.'},403,headers={'Cache-Control':'no-store'})
     res=await call_next(request)
     res.headers.update({'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=(self)' if request.url.path=='/people' else 'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
     if PROD:res.headers['Strict-Transport-Security']='max-age=31536000; includeSubDomains'
@@ -214,7 +222,7 @@ def home(r:Request):
     except HTTPException:return HTMLResponse((ROOT/'static/login.html').read_text())
 @app.get('/api/session')
 def session(r:Request):
-    s=get_actor(r);return {'email':s['email'],'csrf':s['csrf'],'role':s['role'],'change_required':s['change_required']}
+    s=get_actor(r);return {'email':s['email'],'csrf':s['csrf'],'role':s['role'],'change_required':s['change_required'],'instance':INSTANCE.public()}
 @app.post('/api/auth/start')
 def login_start(r:Request,d:dict):
     origin_guard(r)
@@ -255,7 +263,7 @@ def state(r:Request):
     with tx() as c:
         out={k:all_of(c,k) for k in ['client','invoice','payment','employee','payroll','expense','outbox','audit','contract']}
     out['contract']=[{k:v for k,v in x.items() if k!='pages'} for x in out['contract']];out['audit']=out['audit'][-100:];out['outbox']=[{k:v for k,v in x.items() if k!='body'} for x in out['outbox']]
-    out.update(config={'issuer_ready':issuer_ready(),'mail_ready':mail.configured(),'automation_enabled':os.getenv('AUTOMATION_ENABLED')=='1','auto_issue_enabled':os.getenv('AUTO_ISSUE_ENABLED')=='1','scheduler_enabled':os.getenv('SCHEDULER_ENABLED')=='1','ai_enabled':bool(os.getenv('OPENAI_API_KEY') and os.getenv('ALLOW_AI_CONTRACTS')=='1'),'database':engine.dialect.name,'alert_email':os.getenv('ALERT_EMAIL',ADMIN),'admin':s['email']},today=today().isoformat());return out
+    out.update(config={'issuer_ready':issuer_ready(),'mail_ready':mail.configured(),'automation_enabled':os.getenv('AUTOMATION_ENABLED')=='1','auto_issue_enabled':os.getenv('AUTO_ISSUE_ENABLED')=='1','scheduler_enabled':os.getenv('SCHEDULER_ENABLED')=='1','ai_enabled':bool(os.getenv('OPENAI_API_KEY') and os.getenv('ALLOW_AI_CONTRACTS')=='1'),'database':engine.dialect.name,'instance':INSTANCE.public(),'alert_email':os.getenv('ALERT_EMAIL',ADMIN),'admin':s['email']},today=today().isoformat());return out
 @app.post('/api/contracts')
 async def upload(r:Request,file:UploadFile=File(...)):
     s=get_actor(r);name=clean(Path(file.filename or '').name,180);data=await file.read(MAX_UPLOAD+1)
@@ -663,7 +671,7 @@ def compute_cfo(month,connection=None):
         if not data['ar_control']['reconciled']:data['exceptions'].append('Customer receivable control mismatch.')
         data['tax_exceptions']=[dict(invoice_id=x['invoice_id'],ref=x['ref'],expected_tds=x['expected_tds'],recorded_tds=x['tds'],gst=x['gst'],official_match='not_verified',gst_evidence=reconciliation.tax_summary(c,x['invoice_id'],'gst',x['gst'],min(last,today()).isoformat()),tds_evidence=reconciliation.tax_summary(c,x['invoice_id'],'tds',x['tds'],min(last,today()).isoformat())) for x in outstanding if x['expected_tds'] or x['tds'] or x['gst']]
         data['exceptions']+=['Approved time costs and assumptions are management estimates; complete cost allocation, capacity and forecast inputs still require qualification.','GST/TDS official reconciliation is not connected.','No approved board pack may be issued from this provisional dataset.']
-        data['month']=month;data['as_of']=min(last,today()).isoformat();work=operations.work_metrics(c,data['start'],data['end']);data['workforce']=work;data['utilisation']=work['utilisation_pct'];
+        data['instance']=INSTANCE.public();data['month']=month;data['as_of']=min(last,today()).isoformat();work=operations.work_metrics(c,data['start'],data['end']);data['workforce']=work;data['utilisation']=work['utilisation_pct'];
         for cl in data['clients']:
             alloc=work['allocation'].get(cl['client_id']);cl['allocated_cost']=alloc['allocated_cost'] if alloc else None;cl['unpriced_minutes']=alloc['unpriced_minutes'] if alloc else None;cl['contribution']=None # work allocation is incomplete until all cost sources are qualified
         candidates=[x for x in all_of(c,'forecast') if x['as_of']==data['as_of']];data['forecast']=candidates[-1] if candidates else None;
@@ -712,7 +720,7 @@ def cfo_snapshot_pdf(r:Request,id:str):
         f=d['forecast'];sections.append(dict(title='08 / 13-week scenario (assumptions)',heads=['Week beginning','Base closing','Downside closing','Upside closing'],rows=[[x['week'],fmt(f['scenarios']['base']['rows'][i]['closing']),fmt(f['scenarios']['downside']['rows'][i]['closing']),fmt(f['scenarios']['upside']['rows'][i]['closing'])] for i,x in enumerate(f['weekly'])]))
     if d.get('refund_control') and d.get('ar_control'):
         sections.append(dict(title='09 / Adjustment controls',heads=['Control','Book','Subledger','Status'],rows=[[n,fmt(x['book']),fmt(x['subledger']),'Reconciled' if x['reconciled'] else 'Review'] for n,x in [('Receivables',d['ar_control']),('Customer refunds payable',d['refund_control'])]]))
-    return Response(report_pdf('Monthly CFO snapshot',d['month']+' / As of '+d['as_of']+' / Snapshot '+row['sha'][:16],sections,'PROVISIONAL — not an approved Board report or statutory accounts. No data from the illustrative template is used.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="cfo-provisional.pdf"'})
+    return Response(report_pdf('Monthly CFO snapshot',d['month']+' / As of '+d['as_of']+' / Entity '+d.get('instance',{}).get('entity_id','primary')+' / Snapshot '+row['sha'][:16],sections,'PROVISIONAL — not an approved Board report or statutory accounts. No data from the illustrative template is used.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="cfo-provisional.pdf"'})
 
 @app.get('/api/portal/statement.pdf')
 def customer_pdf(r:Request,start:str,end:str):
@@ -730,7 +738,7 @@ def customer_pdf(r:Request,start:str,end:str):
     if notes:
         sections.append(dict(title='Commercial credits within period',heads=['Date','Credit','Amount','AR applied','Refund created'],rows=[[x['date'],x['ref']+(' / TEST' if x['test_only'] else ''),fmt(x['amount']),fmt(x['ar_credit']),fmt(x['refund_due'])] for x in notes if x['date']>=start]))
         sections.append(dict(title='Refunds and separate liability',heads=['Date','Reference','Refund amount'],rows=[[x['date'],x['ref']+(' / TEST' if x['mode']=='razorpay_test' else ''),fmt(x['amount'])] for x in refunds if x['date']>=start]+[[end,'Refund payable at cutoff (not receivable)',fmt(refund_open)]]))
-    return Response(report_pdf('Statement of account',data['client']['name']+' / '+start+' — '+end,sections,'Book records only. '+('Ledger agrees to current invoice balances.' if data['ledger_reconciled'] else 'Ledger migration or reconciliation is incomplete.')+' GST/TDS verification is not an official tax-credit confirmation. Commercial credits are not statutory GST credit notes.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="customer-statement.pdf"'})
+    return Response(report_pdf('Statement of account',data['client']['name']+' / '+start+' — '+end+' / Entity '+INSTANCE.entity_id,sections,'Book records only. '+('Ledger agrees to current invoice balances.' if data['ledger_reconciled'] else 'Ledger migration or reconciliation is incomplete.')+' GST/TDS verification is not an official tax-credit confirmation. Commercial credits are not statutory GST credit notes.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="customer-statement.pdf"'})
 
 # Additional controlled operations; imported after the established core routes.
 import sys

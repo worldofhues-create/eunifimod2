@@ -5,7 +5,7 @@ all files in a single Python interpreter is deliberately unsupported.
 """
 import os,sys,subprocess,pathlib,json,time,concurrent.futures
 ROOT=pathlib.Path(__file__).resolve().parent
-MODULES=['test_finance','test_operations','test_controls','test_adjustments','test_migration','test_workforce','test_studio','test_foundation']
+MODULES=['test_finance','test_operations','test_controls','test_adjustments','test_migration','test_workforce','test_studio','test_foundation','test_instances']
 # Only pass OS/runtime settings, not DATABASE_URL, provider keys, issuer data or app flags.
 ALLOW={'PATH','HOME','LANG','LC_ALL','LC_CTYPE','SYSTEMROOT','WINDIR','TMP','TEMP','TMPDIR','LD_LIBRARY_PATH','DYLD_LIBRARY_PATH','SSL_CERT_FILE','SSL_CERT_DIR','VIRTUAL_ENV'}
 env={k:v for k,v in os.environ.items() if k in ALLOW};env.update(PYTHONPATH=str(ROOT),APP_ENV='development',COOKIE_SECURE='0',SCHEDULER_ENABLED='0',AUTOMATION_ENABLED='0',AUTO_ISSUE_ENABLED='0',WORKFORCE_AUTOMATION_ENABLED='0',STUDIO_AUTOMATION_ENABLED='0',ALLOW_AI_CONTRACTS='0',RAZORPAY_TEST_ENABLED='0',TZ_NAME='Asia/Kolkata',PYTHONUNBUFFERED='1')
@@ -19,7 +19,7 @@ if '--browser' in sys.argv:
 def run(check):
     label,cmd=check;start=time.monotonic()
     try:
-        p=subprocess.run(cmd,cwd=ROOT,env=env,timeout=60,check=False,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);code=p.returncode;log=p.stdout
+        p=subprocess.run(cmd,cwd=ROOT,env=env,timeout=120 if label=='test_instances' else 60,check=False,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True);code=p.returncode;log=p.stdout
     except subprocess.TimeoutExpired as e:code=124;log=(e.stdout or b'');log=log.decode(errors='replace') if isinstance(log,bytes) else log
     except OSError as e:code=127;log=type(e).__name__
     return {'check':label,'exit_code':code,'seconds':round(time.monotonic()-start,2)},log

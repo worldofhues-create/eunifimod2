@@ -1,41 +1,52 @@
-# Hue Cycle Financial OS / R09 — Accounting & authority foundation
+# Hue Cycle Financial OS / R10 — Dedicated entity foundation
 
-Cumulative, locally verified, single-entity implementation candidate based on the canonical R08 reconstructed Git history. The approved Spectrum/V6 operational interface, customer, employee and accountant portals are retained. This release adds a dedicated Control Centre and a relational journal store. **Do not deploy against live accounts yet.** See `RELEASE_EVIDENCE.md` and `RELEASE_GATE.json`.
+Cumulative implementation candidate from canonical R09 commit `597b5f2`. Spectrum design, workflows, financial controls and portal identity are preserved. R10 introduces separately provisioned entity instances, immutable database ownership, explicit schema qualification, and offline SQLite snapshot/restore. **Production mode fails closed.** No shared-database SaaS, legal-entity switching, consolidation, non-INR accounting or statutory qualification is claimed.
 
-## Start a synthetic or new empty local instance
+## Development and existing workflows
 
-Follow `R03_README.md` for dependencies and local configuration and the example `.env.example`. R06 migration, R07 workforce and R08 automation documentation are included. Keep external providers and scheduler disabled until reviewed. Existing administrative sessions are invalidated by the new identity version check; sign in again using the existing owner credentials.
+Use the dependency and local-run instructions in `R03_README.md` and the R09 documentation for identity and relational journals. Default development/test settings remain backwards compatible with the legacy Hue Cycle primary instance. Configure a disposable `DATA_DIR`; never point a test at an actual company ledger. `python verify.py --browser` runs isolated synthetic test modules and browser checks. The original UI remains at `/`; Settings displays organisation, entity, document series and accounting currency. Named finance authority remains at `/control`.
 
-The core web UI remains available at `/`. Settings > Control centre opens `/control`. The Control Centre uses the established Ink Black/Diamond White palette and system appearance; it is a supplemental restricted workspace, not a redesign.
+## Separately provision a new entity (synthetic local example)
 
-## Upgrade existing R08 database (offline only)
+Every independently deployed entity requires its own database, process, domain/origin, owner/staff memberships, session secret, provider credentials and approved issuer details. Use a new, empty database, not a shared schema or another entity's database. A platform operator assigns stable unique organisation/entity slugs, instance UUID and document series; there is no central uniqueness registry or live provisioning API yet. Keep the UUID, origin and series stable and maintain them in secure deployment configuration. Branding remains Hue Cycle, INR only.
 
-1. Stop every old web and scheduler worker. Do not run R08 and R09 against one database concurrently.
-2. Take a consistent database backup, including SQLite WAL contents via the SQLite backup API, or a PostgreSQL logical backup. Verify restoration in a separate database before migration.
-3. Set the existing database connection in a secure environment. Run `python migrate_ledger.py --apply` as a separate maintenance operation, not as part of an application worker. The command preserves the archived JSON entries, references, journal IDs, dates, timestamps, party dimensions and amounts. Unbalanced, unknown-account or incompatible entries abort the transaction. Re-running is idempotent.
-4. Compare journal counts, control accounts, previous report snapshots and reconciled trial balances in a staging copy. The normal R09 startup refuses an unconverted or inconsistent legacy archive. The application cannot start with offline-migration mode enabled.
-5. Restart only the R09 workers after validation. Reverting the application alone to R08 is **not** safe after posting new relational entries. Restore the consistent pre-upgrade backup if rollback is necessary, with appropriate review of subsequent transactions.
+```sh
+export APP_ENV=development COOKIE_SECURE=0
+export DATA_DIR=./data-studio-a
+export HCF_ORG_ID=hue-cycle-labs HCF_ENTITY_ID=studio-a HCF_DOCUMENT_SERIES=HCLA
+export HCF_INSTANCE_ID=$(python -c 'import uuid; print(uuid.uuid4())')
+export PUBLIC_ORIGIN=http://127.0.0.1:8080
+# Persist the ID and generate/configure a distinct SESSION_KEY and existing owner settings securely.
+python provision_entity.py --apply
+uvicorn app:app --host 127.0.0.1 --port 8080
+```
 
-For PostgreSQL, stop at staging until its separate integration and backup/restore tests pass. The migration does not reconstruct missing accounting records, certify statutory figures or map a new legal entity.
+Provisioning writes a singleton binding and R10 schema revision, installs the ledger/entity guards, and seeds the fixed chart. New explicit instances do not start before provisioning. Repeat provisioning with identical binding is idempotent; another entity/UUID/series/origin cannot reuse the DB. Run provisioning separately with workers stopped, not during request handling. No automatic rebinding or identifier rewrite is provided. Normal startup of explicitly bound instances only checks schema, chart, binding and required enabled triggers, not DDL. Use an offline repair/review if a guard is missing. Direct DB owner modifications and malicious application code are outside this protection model.
 
-## Named finance principals
+## Adopt the existing Hue Cycle primary R09 database
 
-The environment-configured owner remains the bootstrap authority. In Control Centre the owner creates named `administrator`, `finance_maker` or `finance_reviewer` accounts. A high-entropy temporary password is shown once, with 24-hour expiry. Share it privately through a separate secure channel. Login uses password plus email OTP. New staff must set a personal password before any financial data is available and then sign in again. Reset or revoke invalidates existing sessions and pending OTP challenges by changing the principal version. Already-running operations may complete; session revocation is not a distributed transaction cancellation mechanism.
+1. Stop all old web/scheduler workers, take a verified backup and rehearse on a copy. R09 relational ledger migration must already be complete (see `R09_README.md`). Do not mix R09 and R10 workers. Default development mode can recognise the old Hue Cycle tenant; it cannot attach to another explicit instance.
+2. Use the original database, `HCF_ORG_ID=hue-cycle-labs`, `HCF_ENTITY_ID=primary`, `HCF_DOCUMENT_SERIES=HCL`, a stable fresh UUIDv4 and canonical `PUBLIC_ORIGIN`. For a PostgreSQL rehearsal use a schema owner on an isolated copy. Run `python provision_entity.py --apply --adopt-legacy`. This operation is restricted to original primary books with no foreign tenant rows and preserves historical records, journal IDs and references. Existing sessions and OTPs are cleared; log in again. It cannot relabel another entity. Issuer/PAN/bank/provider settings are still separately authorised environment settings.
+3. Compare historical financial statements, control accounts, opening balances, journals, documents and source evidence in the copy. Restart only R10 after review. The program refuses a mismatch rather than modifying ownership. Do not roll back the app alone after posting new transactions; recovery must restore a consistent database and application version with an intervening-transaction review.
 
-- Owner: staff lifecycle and the existing broad administrative powers; can prepare or independently review a journal, never both.
-- Administrator: existing broad operational admin access; no staff provisioning or governance activation/review. Under enabled journal governance, historical migration commit also requires owner access.
-- Finance maker: scoped books and proposal queue access; prepare journals/reversals; no full operations, files or direct postings.
-- Finance reviewer: scoped books and proposal queue access; approve/reject proposals from another principal. Cannot prepare proposals or mutate operational records. Finance roles can see posted journal details, including confidential financial memos. They are not customer or employee roles.
-- Customer/employee/external-accountant permissions and distinct sessions remain as previously implemented.
+## PostgreSQL staging and least privilege (not yet executed here)
 
-Enable mandatory manual-journal approval only after a reviewer is enrolled. Owner activation is persistent and cannot be disabled through the UI. `JOURNAL_APPROVAL_REQUIRED=1` can also force this control. Existing direct manual posting/reversal routes are blocked under this policy; the Control Centre proposal flow posts only on approval. Submission never changes balances, approvals are deduplicated, and posting-time period restrictions are revalidated. Close review blocks on unresolved proposals at the cutoff. This separation of duties covers manual journals and their reversals, not all source-driven financial events, historical journal imports, payments, payroll, or taxation. Those require subsequent qualification.
+Provision an **empty dedicated database** using an operator-controlled schema owner, then use a fresh distinct runtime role with no superuser, CREATEROLE, CREATEDB, BYPASSRLS, schema ownership or inherited broad grants. Revoke CONNECT from PUBLIC and grant only the entity's owners/runtime roles. `postgres_runtime_grants.sql` sets table/column-level grants for that database's public schema after provisioning. It deliberately permits no chart/binding edits, DDL, record deletes or journal deletes. A runtime must use its own database credentials, not the provisioning credentials. Verify effective privileges and role memberships independently. Staging requires explicit identity, PostgreSQL, secure cookies, HTTPS origin and a 32-byte hex SESSION_KEY; use only synthetic records and disabled external delivery. Railway and any other hosting must route the canonical Host header, not a caller-controlled tenant header. No external infrastructure is provisioned by this package.
 
-## Verification
+The GitHub Actions PostgreSQL qualification workflow installs a disposable server, runs concurrent sealed posting tests, the applicable inherited full application regressions in independent empty `hcf_test_*` databases, and two complete entity workflows under distinct restricted runtime roles with SQL privilege tests. A legacy raw SQLite conversion and SQLite's fractional-storage guard remain SQLite-specific. PostgreSQL BIGINT casts may convert fractional source values; application amount/ledger validation is mandatory. These PostgreSQL jobs **have not been run in this environment**; the server/driver were absent and package hostname resolution failed. The default advisory lock is still database-wide. Actual PostgreSQL migration, concurrency under workload, backup/restore and role validation must pass before commissioning.
 
-`./verify.sh` runs isolated synthetic regression modules (separate process, independent SQLite fixtures, no inherited provider/database credentials). `./verify.sh --browser` includes Studio and Control Centre checks with Playwright and Chromium. Do not run all legacy pytest modules in a shared interpreter; each configures its database during import. Browser tests use local authenticated API responses over an offline bridge, not a live deployment.
+## Offline SQLite snapshot and restore rehearsal
 
-A separate `tests/postgres_qualification.py` tests sealed ledger storage, concurrent duplicate prevention and SQL guards on an explicitly disposable empty PostgreSQL database named `hcf_test_*`. It refuses a non-empty database; never run it against real accounts. Set `HCF_TEST_POSTGRES_URL` only to that dedicated test database. The accompanying GitHub Actions workflow uses a disposable PostgreSQL installation. This job and its PostgreSQL DDL are **unqualified in the current runtime**; no remote CI has run.
+With workers stopped, `offline_snapshot.py` provides development-only consistent backup, integrity checks, sealed journal verification, row counts, entity binding and SHA-256 manifest. It creates a **new** private output directory; it excludes session/challenge/rate-limit records from the copy, not the source. It never uploads, encrypts or schedules backups. Snapshots contain confidential financial and personnel records; store only in an appropriately access-controlled encrypted location. SHA-256 checks detect corruption, not an attacker able to rewrite the file and manifest.
 
-## Scope limits
+```sh
+python offline_snapshot.py backup --source ./data-studio-a/finance.db --bundle ./backup-a
+python offline_snapshot.py verify --bundle ./backup-a
+python offline_snapshot.py restore --bundle ./backup-a --restore-dir ./restore-a
+```
 
-One legal entity, one fixed INR chart, one hardcoded tenant, JSON storage for non-journal records, coarse transaction/advisory locking. No SaaS isolation, shared EUNIFI identity, SSO/TOTP/WebAuthn, independent security audit, data-at-rest key management, complete reconciliation/close, statutory approval or live integration qualification. The database constraints protect against normal invalid writes, not database owners who can change schema/disable integrity controls. Audit rows are append-only by database guard, not cryptographically signed or independently anchored. Full reporting remains provisional. R09 is a prerequisite for those workstreams, not their completion.
+Run with the same entity config and no DATABASE_URL. The restore directory must not exist. Verify report balances and original document hashes on restored books before considering recovery. Never use this tool for PostgreSQL; real PostgreSQL point-in-time backup and recovery drills remain open.
+
+## Release boundaries
+
+R10 provides dedicated entity isolation, not multi-tenant SaaS with shared organisation memberships, SSO, tenant switching, central billing, multiple entity access or consolidated financial statements. JSON operational records, fixed chart, global per-database transaction lock, broad admin and partial maker-checker remain. Static Hue branding is intentional. Email/Razorpay tests use test doubles; live providers, GST/TDS, payroll and full FP&A remain unqualified. `APP_ENV=production` rejects startup in this release; changing to development is not a production workaround. See `RELEASE_EVIDENCE.md`, `RELEASE_GATE.json` and the verification logs.

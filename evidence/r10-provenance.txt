@@ -1,0 +1,3 @@
+Canonical R09 baseline: 597b5f2ccab7971112d4f69c07f6add890b5849b
+Final bounded verification exit: 0
+PostgreSQL: not run; server and psycopg absent.
