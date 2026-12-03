@@ -28,4 +28,8 @@ with sync_playwright() as pw:
  for width in (1440,768,390,320):
   page.set_viewport_size({'width':width,'height':900});page.evaluate("setAppearance('light');go('settings')");page.get_by_role('heading',name='Legal entity',exact=True).wait_for();assert page.get_by_text('hue-cycle-labs',exact=True).count()>=1;assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),width;assert not errors,errors
   print('Entity settings width',width,'PASS',flush=True)
- page.set_viewport_size({'width':1440,'height':900});page.screenshot(path=str(outdir/'R10_Entity_Settings.png'));browser.close()
+ page.set_viewport_size({'width':1440,'height':900});page.screenshot(path=str(outdir/'R10_Entity_Settings.png'))
+ for width in (1440,768,390,320):
+  page.set_viewport_size({'width':width,'height':900});page.evaluate("go('statutory')");page.get_by_role('heading',name='Effective-dated rules',exact=True).wait_for();assert page.get_by_role('heading',name='Input credit evidence',exact=True).count()==1;assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),width;assert not errors,errors
+  print('Statutory workspace width',width,'PASS',flush=True)
+ page.set_viewport_size({'width':1440,'height':900});page.screenshot(path=str(outdir/'R11_Statutory_Desktop.png'));page.evaluate('statutoryUpload()');page.locator('#liveform [name=kind]').select_option('supplier_invoice');assert page.locator('#liveform [name=file]').count()==1;page.evaluate('closeModal()');browser.close()

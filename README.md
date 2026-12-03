@@ -1,52 +1,24 @@
-# Hue Cycle Financial OS / R10 — Dedicated entity foundation
+# Hue Cycle Financial OS / R11 - Indian statutory review foundation
 
-Cumulative implementation candidate from canonical R09 commit `597b5f2`. Spectrum design, workflows, financial controls and portal identity are preserved. R10 introduces separately provisioned entity instances, immutable database ownership, explicit schema qualification, and offline SQLite snapshot/restore. **Production mode fails closed.** No shared-database SaaS, legal-entity switching, consolidation, non-INR accounting or statutory qualification is claimed.
+Cumulative application from canonical R10 commit `61c8d5c`. Existing Spectrum shell, dedicated entity binding, relational journals and prior workflows are preserved. **Production mode remains blocked.** R11 does not authorise statutory filing, GST sales invoice issuance, live tax claims or an official compliance conclusion.
 
-## Development and existing workflows
+## Run and qualify
 
-Use the dependency and local-run instructions in `R03_README.md` and the R09 documentation for identity and relational journals. Default development/test settings remain backwards compatible with the legacy Hue Cycle primary instance. Configure a disposable `DATA_DIR`; never point a test at an actual company ledger. `python verify.py --browser` runs isolated synthetic test modules and browser checks. The original UI remains at `/`; Settings displays organisation, entity, document series and accounting currency. Named finance authority remains at `/control`.
+Use the isolated synthetic environment documented in `R10_README.md` and earlier release notes. `python -m pip install -r requirements.txt`; configure a disposable local database, synthetic owner credentials, test email transport and explicit entity if required. For local verification, install pytest, BeautifulSoup, Playwright and Chromium (browser only), then run `python verify.py --browser`. Production credentials are excluded by the runner. Real PostgreSQL CI remains a separate gate.
 
-## Separately provision a new entity (synthetic local example)
+## Statutory review
 
-Every independently deployed entity requires its own database, process, domain/origin, owner/staff memberships, session secret, provider credentials and approved issuer details. Use a new, empty database, not a shared schema or another entity's database. A platform operator assigns stable unique organisation/entity slugs, instance UUID and document series; there is no central uniqueness registry or live provisioning API yet. Keep the UUID, origin and series stable and maintain them in secure deployment configuration. Branding remains Hue Cycle, INR only.
+Open Finance / All tools / Statutory review, or Finance / Tax. Configure a reviewed `ISSUER_GSTIN` for the dedicated entity. GSTIN checks are structural only, not registration verification. Use two separate named administrator identities (owner or administrator); the existing scoped journal reviewer does not have access to these routes. Every decision has a named preparer, independent reviewer, rationale, and audit record. Rule intervals must not overlap for the same kind/category. Rules require a source PDF and explicit approval; none are preseeded. No hardcoded statutory rates or automatic tax classification. Only ordinary domestic registered B2B forward-charge service transactions, non-SEZ, with reviewed recipient-state place of supply, are supported. Intra-UTGST, reverse charge, SEZ, imports, exports, exempt and other special cases are out of scope.
 
-```sh
-export APP_ENV=development COOKIE_SECURE=0
-export DATA_DIR=./data-studio-a
-export HCF_ORG_ID=hue-cycle-labs HCF_ENTITY_ID=studio-a HCF_DOCUMENT_SERIES=HCLA
-export HCF_INSTANCE_ID=$(python -c 'import uuid; print(uuid.uuid4())')
-export PUBLIC_ORIGIN=http://127.0.0.1:8080
-# Persist the ID and generate/configure a distinct SESSION_KEY and existing owner settings securely.
-python provision_entity.py --apply
-uvicorn app:app --host 127.0.0.1 --port 8080
-```
+1. Upload a PDF source (rule / CA authority, supplier invoice, or GSTR-2B supporting record). Original bytes and SHA-256 are retained. Evidence content and authenticity require manual review; this is not an OCR or official portal connector.
+2. Prepare effective-dated GST SAC or expected-TDS category rules; enter rate, reference, rationale and source. Another named administrator approves/rejects. For expected non-salary TDS the 1 April 2026 Act transition is enforced; reviewed expected credit and/or payment dates are supplied, and the earlier supplied date chooses the rule interval. There is no statutory threshold, aggregate withholding, salary, PAN-specific or filing engine. A rule spanning the transition must be split. Replacing an approved rule mid-interval needs a future controlled supersession workflow.
+3. Assess a GST-bearing sales draft against the approved rate, service code, supplier/recipient registrations, place of supply, and expected withholding. The CGST/SGST or IGST component total and expected withholding must match the draft. Independent approval rechecks the fingerprint; an assessment is not an invoice issue, recognition, confirmed deduction or tax journal. Existing tax invoice issue/auto-issue restrictions remain unchanged. Rejected assessment is retained; identical fingerprint cannot be resubmitted until inputs change.
+4. Prepare a reviewed supplier bill, with explicit no-TDS basis, supported GST components, source and supplier. A second named administrator approves the gross expense/AP posting. No tax-bearing payment with withholding is enabled. Supplier gross amount and unique invoice reference flow into the existing AP and payment/reconciliation workflow. Tax remains expensed initially; accounting treatment must be qualified for real books.
+5. Optionally prepare a separate full-amount book ITC reclassification with GSTR-2B PDF, manual confirmation of original invoice match, supply receipt, and eligibility rationale. A second administrator approves the posting from expense to existing input-credit control account. No tax claim, government submission or statutory utilisation occurs. Partial eligibility, reversal, apportionment, offsets and credit notes remain pending. Component amounts are retained in source registers; the ledger still has aggregate GST accounts.
+6. Pending dated statutory reviews block administrative period freeze. Provisional CFO reporting includes posted supplier-tax components and book ITC movements by period, with explicit labels. Customer tax evidence workflows remain unchanged; unissued assessments are not exposed to customers.
 
-Provisioning writes a singleton binding and R10 schema revision, installs the ledger/entity guards, and seeds the fixed chart. New explicit instances do not start before provisioning. Repeat provisioning with identical binding is idempotent; another entity/UUID/series/origin cannot reuse the DB. Run provisioning separately with workers stopped, not during request handling. No automatic rebinding or identifier rewrite is provided. Normal startup of explicitly bound instances only checks schema, chart, binding and required enabled triggers, not DDL. Use an offline repair/review if a guard is missing. Direct DB owner modifications and malicious application code are outside this protection model.
+## Upgrade and rollback
 
-## Adopt the existing Hue Cycle primary R09 database
+No physical schema change; R10 schema revision 10 remains. Stop web/scheduler workers; back up and qualify on a disposable copy. Run the exact release verification and check all prior journal balances, document records and permissions. Never run R10 and R11 workers against the same live database. Do not roll back the application alone after new statutory bookings. A coordinated database and application recovery with intervening transaction reconciliation is required.
 
-1. Stop all old web/scheduler workers, take a verified backup and rehearse on a copy. R09 relational ledger migration must already be complete (see `R09_README.md`). Do not mix R09 and R10 workers. Default development mode can recognise the old Hue Cycle tenant; it cannot attach to another explicit instance.
-2. Use the original database, `HCF_ORG_ID=hue-cycle-labs`, `HCF_ENTITY_ID=primary`, `HCF_DOCUMENT_SERIES=HCL`, a stable fresh UUIDv4 and canonical `PUBLIC_ORIGIN`. For a PostgreSQL rehearsal use a schema owner on an isolated copy. Run `python provision_entity.py --apply --adopt-legacy`. This operation is restricted to original primary books with no foreign tenant rows and preserves historical records, journal IDs and references. Existing sessions and OTPs are cleared; log in again. It cannot relabel another entity. Issuer/PAN/bank/provider settings are still separately authorised environment settings.
-3. Compare historical financial statements, control accounts, opening balances, journals, documents and source evidence in the copy. Restart only R10 after review. The program refuses a mismatch rather than modifying ownership. Do not roll back the app alone after posting new transactions; recovery must restore a consistent database and application version with an intervening-transaction review.
-
-## PostgreSQL staging and least privilege (not yet executed here)
-
-Provision an **empty dedicated database** using an operator-controlled schema owner, then use a fresh distinct runtime role with no superuser, CREATEROLE, CREATEDB, BYPASSRLS, schema ownership or inherited broad grants. Revoke CONNECT from PUBLIC and grant only the entity's owners/runtime roles. `postgres_runtime_grants.sql` sets table/column-level grants for that database's public schema after provisioning. It deliberately permits no chart/binding edits, DDL, record deletes or journal deletes. A runtime must use its own database credentials, not the provisioning credentials. Verify effective privileges and role memberships independently. Staging requires explicit identity, PostgreSQL, secure cookies, HTTPS origin and a 32-byte hex SESSION_KEY; use only synthetic records and disabled external delivery. Railway and any other hosting must route the canonical Host header, not a caller-controlled tenant header. No external infrastructure is provisioned by this package.
-
-The GitHub Actions PostgreSQL qualification workflow installs a disposable server, runs concurrent sealed posting tests, the applicable inherited full application regressions in independent empty `hcf_test_*` databases, and two complete entity workflows under distinct restricted runtime roles with SQL privilege tests. A legacy raw SQLite conversion and SQLite's fractional-storage guard remain SQLite-specific. PostgreSQL BIGINT casts may convert fractional source values; application amount/ledger validation is mandatory. These PostgreSQL jobs **have not been run in this environment**; the server/driver were absent and package hostname resolution failed. The default advisory lock is still database-wide. Actual PostgreSQL migration, concurrency under workload, backup/restore and role validation must pass before commissioning.
-
-## Offline SQLite snapshot and restore rehearsal
-
-With workers stopped, `offline_snapshot.py` provides development-only consistent backup, integrity checks, sealed journal verification, row counts, entity binding and SHA-256 manifest. It creates a **new** private output directory; it excludes session/challenge/rate-limit records from the copy, not the source. It never uploads, encrypts or schedules backups. Snapshots contain confidential financial and personnel records; store only in an appropriately access-controlled encrypted location. SHA-256 checks detect corruption, not an attacker able to rewrite the file and manifest.
-
-```sh
-python offline_snapshot.py backup --source ./data-studio-a/finance.db --bundle ./backup-a
-python offline_snapshot.py verify --bundle ./backup-a
-python offline_snapshot.py restore --bundle ./backup-a --restore-dir ./restore-a
-```
-
-Run with the same entity config and no DATABASE_URL. The restore directory must not exist. Verify report balances and original document hashes on restored books before considering recovery. Never use this tool for PostgreSQL; real PostgreSQL point-in-time backup and recovery drills remain open.
-
-## Release boundaries
-
-R10 provides dedicated entity isolation, not multi-tenant SaaS with shared organisation memberships, SSO, tenant switching, central billing, multiple entity access or consolidated financial statements. JSON operational records, fixed chart, global per-database transaction lock, broad admin and partial maker-checker remain. Static Hue branding is intentional. Email/Razorpay tests use test doubles; live providers, GST/TDS, payroll and full FP&A remain unqualified. `APP_ENV=production` rejects startup in this release; changing to development is not a production workaround. See `RELEASE_EVIDENCE.md`, `RELEASE_GATE.json` and the verification logs.
+See `RELEASE_EVIDENCE.md`, `RELEASE_GATE.json` and prior release documentation. No live providers, government portal calls or actual company data were used in qualification.

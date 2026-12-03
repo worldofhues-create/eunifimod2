@@ -671,6 +671,7 @@ def compute_cfo(month,connection=None):
         if not data['ar_control']['reconciled']:data['exceptions'].append('Customer receivable control mismatch.')
         data['tax_exceptions']=[dict(invoice_id=x['invoice_id'],ref=x['ref'],expected_tds=x['expected_tds'],recorded_tds=x['tds'],gst=x['gst'],official_match='not_verified',gst_evidence=reconciliation.tax_summary(c,x['invoice_id'],'gst',x['gst'],min(last,today()).isoformat()),tds_evidence=reconciliation.tax_summary(c,x['invoice_id'],'tds',x['tds'],min(last,today()).isoformat())) for x in outstanding if x['expected_tds'] or x['tds'] or x['gst']]
         data['exceptions']+=['Approved time costs and assumptions are management estimates; complete cost allocation, capacity and forecast inputs still require qualification.','GST/TDS official reconciliation is not connected.','No approved board pack may be issued from this provisional dataset.']
+        data['statutory_book_summary']=statutory.summary(c,data['start'],data['end'])
         data['instance']=INSTANCE.public();data['month']=month;data['as_of']=min(last,today()).isoformat();work=operations.work_metrics(c,data['start'],data['end']);data['workforce']=work;data['utilisation']=work['utilisation_pct'];
         for cl in data['clients']:
             alloc=work['allocation'].get(cl['client_id']);cl['allocated_cost']=alloc['allocated_cost'] if alloc else None;cl['unpriced_minutes']=alloc['unpriced_minutes'] if alloc else None;cl['contribution']=None # work allocation is incomplete until all cost sources are qualified
@@ -720,6 +721,8 @@ def cfo_snapshot_pdf(r:Request,id:str):
         f=d['forecast'];sections.append(dict(title='08 / 13-week scenario (assumptions)',heads=['Week beginning','Base closing','Downside closing','Upside closing'],rows=[[x['week'],fmt(f['scenarios']['base']['rows'][i]['closing']),fmt(f['scenarios']['downside']['rows'][i]['closing']),fmt(f['scenarios']['upside']['rows'][i]['closing'])] for i,x in enumerate(f['weekly'])]))
     if d.get('refund_control') and d.get('ar_control'):
         sections.append(dict(title='09 / Adjustment controls',heads=['Control','Book','Subledger','Status'],rows=[[n,fmt(x['book']),fmt(x['subledger']),'Reconciled' if x['reconciled'] else 'Review'] for n,x in [('Receivables',d['ar_control']),('Customer refunds payable',d['refund_control'])]]))
+    if d.get('statutory_book_summary'):
+        st=d['statutory_book_summary'];sections.append(dict(title='10 / Reviewed supplier GST and book ITC (not statutory claim)',heads=['Component','Reviewed supplier GST','Book ITC reclassified'],rows=[[k.upper(),fmt(st['purchase_tax'][k]),fmt(st['book_itc_reclassified'][k])] for k in ('cgst','sgst','igst','total')]))
     return Response(report_pdf('Monthly CFO snapshot',d['month']+' / As of '+d['as_of']+' / Entity '+d.get('instance',{}).get('entity_id','primary')+' / Snapshot '+row['sha'][:16],sections,'PROVISIONAL — not an approved Board report or statutory accounts. No data from the illustrative template is used.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="cfo-provisional.pdf"'})
 
 @app.get('/api/portal/statement.pdf')
@@ -758,3 +761,6 @@ workforce.install(sys.modules[__name__])
 studio.install(sys.modules[__name__])
 
 identity.install(sys.modules[__name__])
+
+import statutory
+statutory.install(sys.modules[__name__])

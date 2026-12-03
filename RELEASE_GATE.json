@@ -1,6 +1,6 @@
 {
-  "release": "R10-dedicated-entity-foundation",
-  "qualification_scope": "dedicated per-entity SQLite synthetic workflows, offline restore and responsive local browser tests",
+  "release": "R11-indian-statutory-review",
+  "qualification_scope": "R10 dedicated entity local controls plus reviewed domestic service GST/TDS assessment, supplier accounting and book ITC synthetic workflows",
   "production_qualified": false,
   "production_mode_blocked": true,
   "postgresql_qualified": false,
@@ -9,7 +9,7 @@
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "canonical R09 597b5f2 plus dedicated binding and qualification work",
+  "source": "canonical R10 61c8d5c plus R11 statutory review",
   "open_gates": [
     "actual PostgreSQL DDL, concurrency, full application regression and least-privilege role tests",
     "PostgreSQL backup, recovery, schema upgrade and production security qualification",
@@ -18,5 +18,8 @@
     "historical company-data migration and reconciliation",
     "complete CFO Studio, FP&A, autonomous Hues, external interfaces and global accounting",
     "private remote source/CI, infrastructure and business pilot"
-  ]
+  ],
+  "statutory_review_local_qualified": true,
+  "statutory_tax_compliance_qualified": false,
+  "statutory_filing_enabled": false
 }
