@@ -1,4 +1,6 @@
 import os, threading, time, uuid
+import ledger
+from engine import Invalid
 from contextlib import contextmanager
 from pathlib import Path
 from sqlalchemy import create_engine, MetaData, Table, Column, String, Integer, BigInteger, JSON, LargeBinary, UniqueConstraint, select, insert, update, delete, text, event
@@ -8,6 +10,7 @@ records=Table('finance_records',meta,Column('id',String(36),primary_key=True),Co
 blobs=Table('finance_blobs',meta,Column('id',String(36),primary_key=True),Column('tenant',String(64),nullable=False),Column('mime',String(100),nullable=False),Column('name',String(240),nullable=False),Column('data',LargeBinary,nullable=False))
 security=Table('finance_security',meta,Column('key',String(200),primary_key=True),Column('data',JSON,nullable=False),Column('expiry',BigInteger,nullable=False))
 TENANT='hue-cycle-labs'
+journals,journal_lines,seal_domain,chart_accounts=ledger.define(meta)
 url=os.getenv('DATABASE_URL','')
 if url.startswith('postgres://'):url='postgresql+psycopg://'+url[len('postgres://'):]
 elif url.startswith('postgresql://'):url='postgresql+psycopg://'+url[len('postgresql://'):]
@@ -18,8 +21,8 @@ engine=create_engine(url,pool_pre_ping=True,connect_args={'timeout':20,'check_sa
 if engine.dialect.name=='sqlite':
     @event.listens_for(engine,'connect')
     def sqlite_pragmas(dbapi_connection,connection_record):
-        cursor=dbapi_connection.cursor();cursor.execute('PRAGMA journal_mode=WAL');cursor.execute('PRAGMA foreign_keys=ON');cursor.close()
-meta.create_all(engine)
+        cursor=dbapi_connection.cursor();cursor.execute('PRAGMA journal_mode=WAL');cursor.execute('PRAGMA foreign_keys=ON');cursor.execute('PRAGMA recursive_triggers=ON');cursor.close()
+if engine.dialect.name not in ('sqlite','postgresql'):raise RuntimeError('Only SQLite development and PostgreSQL are supported.')
 @contextmanager
 def tx():
     with engine.connect() as c:
@@ -29,18 +32,33 @@ def tx():
             yield c;c.commit()
         except BaseException:c.rollback();raise
 
-def all_of(c,kind):return [{'id':r.id,'ref':r.ref,**r.data} for r in c.execute(select(records).where(records.c.tenant==TENANT,records.c.kind==kind).order_by(records.c.created,records.c.id)).mappings()]
+# Offline legacy migration is opt-in; regular startup fails closed on unconverted journals.
+with tx() as c:
+    meta.create_all(c)
+    MIGRATED_JOURNALS=ledger.initialise(c,journals,journal_lines,seal_domain,chart_accounts,records,TENANT,os.getenv('HCF_LEDGER_OFFLINE_MIGRATION')=='1')
+
+def all_of(c,kind):
+    if kind=='journal':return ledger.read(c,journals,journal_lines,TENANT)
+    return [{'id':r.id,'ref':r.ref,**r.data} for r in c.execute(select(records).where(records.c.tenant==TENANT,records.c.kind==kind).order_by(records.c.created,records.c.id)).mappings()]
 def by_id(c,kind,id):
+    if kind=='journal':return next(iter(ledger.read(c,journals,journal_lines,TENANT,id=id)),None) if id is not None else None
     r=c.execute(select(records).where(records.c.tenant==TENANT,records.c.kind==kind,records.c.id==id)).mappings().first()
     return {'id':r.id,'ref':r.ref,**r.data} if r else None
 
 def by_ref(c,kind,ref):
+    if kind=='journal':return next(iter(ledger.read(c,journals,journal_lines,TENANT,ref=ref)),None) if ref is not None else None
     r=c.execute(select(records).where(records.c.tenant==TENANT,records.c.kind==kind,records.c.ref==ref)).mappings().first();return {'id':r.id,'ref':r.ref,**r.data} if r else None
 
 def add(c,kind,data,ref=None):
-    id=str(uuid.uuid4());ref=ref or id;c.execute(insert(records).values(id=id,tenant=TENANT,kind=kind,ref=ref,data=data,created=int(time.time()*1000000)));return {'id':id,'ref':ref,**data}
+    id=str(uuid.uuid4());ref=ref or id
+    if kind=='journal':return ledger.write(c,journals,journal_lines,TENANT,id,ref,int(time.time()*1000000),data)
+    if {'id','ref'} & set(data):raise Invalid('Reserved record fields.')
+    c.execute(insert(records).values(id=id,tenant=TENANT,kind=kind,ref=ref,data=data,created=int(time.time()*1000000)));return {'id':id,'ref':ref,**data}
 def save(c,kind,row):
-    data={k:v for k,v in row.items() if k not in ('id','ref')};c.execute(update(records).where(records.c.tenant==TENANT,records.c.kind==kind,records.c.id==row['id']).values(data=data));return row
+    if kind in ('journal','audit'):raise Invalid('Posted journals and audit records are immutable.')
+    data={k:v for k,v in row.items() if k not in ('id','ref')};result=c.execute(update(records).where(records.c.tenant==TENANT,records.c.kind==kind,records.c.id==row['id'],records.c.ref==row['ref']).values(data=data))
+    if result.rowcount!=1:raise Invalid('Record not found or immutable reference changed.')
+    return row
 
 def blob(c,name,mime,data):
     id=str(uuid.uuid4());c.execute(insert(blobs).values(id=id,tenant=TENANT,name=name,mime=mime,data=data));return id

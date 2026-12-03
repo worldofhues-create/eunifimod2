@@ -500,8 +500,9 @@ def install(a):
             row=a.must(c,'migration_batch',id);return {k:row[k] for k in ['id','ref','status','review','rows']}
     @app.post('/api/migration/{id}/commit')
     def commit(r:Request,id:str,d:dict):
-        actor=who(r);projects.check(d);note=clean(d.get('note',''),800)
+        s=a.get_actor(r);actor=s['email'];projects.check(d);note=clean(d.get('note',''),800)
         with tx() as c:
+            if a.identity.approval_required(c) and s['role']!='owner':raise HTTPException(403,'Owner review required for historical migration under journal approval policy.')
             row=a.must(c,'migration_batch',id)
             if row['status']=='committed':return {k:row[k] for k in ['id','ref','status','review']}
             if row['status']!='ready' or d.get('sha')!=row['sha']:raise Invalid('Review the current successful preview and fingerprint before commit.')

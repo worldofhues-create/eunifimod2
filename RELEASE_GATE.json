@@ -1,18 +1,20 @@
 {
-  "release": "R08-reconstructed",
-  "qualification_scope": "single-entity synthetic local tests",
+  "release": "R09-accounting-authority",
+  "qualification_scope": "single-entity synthetic local SQLite and offline browser tests",
   "production_qualified": false,
+  "postgresql_qualified": false,
+  "multi_tenant_qualified": false,
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "R07 archive plus reconstructed Automation Studio",
+  "source": "canonical R08 reconstructed Git bundle plus R09 accounting and authority controls",
   "open_gates": [
-    "private remote repository and versioned CI",
-    "PostgreSQL integration, relational schema and controlled migrations",
-    "multi-user and multi-tenant permissions",
-    "independent security and backup/restore qualification",
-    "Indian statutory qualification and real financial integrations",
-    "historical migration with verified customer data",
-    "complete CFO Studio, FP&A and governed Hues intelligence"
+    "real PostgreSQL DDL, concurrency and full application regression",
+    "multi-entity and tenant isolation, operational relational schema and granular permissions",
+    "least-privilege DB roles, all-source financial authorisation and security qualification",
+    "independent backups and recovery drills, private remote CI",
+    "Indian statutory finance, payroll, banking and live provider integrations",
+    "actual historical data migration and reconciliation",
+    "complete CFO Studio, FP&A, autonomous Hues and global accounting"
   ]
 }

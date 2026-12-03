@@ -5,20 +5,7 @@ from engine import Invalid, iso, clean
 from store import all_of, by_ref, add, audit
 
 # Standard single-entity INR chart; clearing is intentionally separate from verified bank.
-CHART={
- '1100':('Bank / primary (mapping required)','asset','cash'), '1110':('Cash on hand','asset','cash'),
- '1120':('Unmapped bank movements','asset','clearing'), '1130':('Razorpay clearing','asset','clearing'),
- '1200':('Trade receivables','asset','ar'), '1210':('TDS receivable','asset','tax'), '1220':('GST input credit','asset','tax'),
- '1300':('Prepayments','asset','other'), '1500':('Fixed assets','asset','other'), '1590':('Accumulated depreciation','asset','other'),
- '2100':('Trade payables','liability','ap'), '2200':('Deferred service revenue','liability','deferred'),
- '2210':('Customer advances','liability','other'), '2220':('Customer refunds payable','liability','other'), '2300':('GST payable','liability','tax'), '2310':('TDS payable','liability','tax'),
- '2400':('Salary payable','liability','payroll'), '2410':('Payroll deductions pending classification','liability','clearing'),
- '2500':('Loans payable','liability','other'), '3100':('Capital','equity','other'), '3200':('Retained earnings','equity','other'),
- '4100':('Service revenue','income','revenue'), '4200':('Other income','income','other'),
- '5100':('Salary and earnings expense','expense','workforce'), '5110':('Reimbursement expense','expense','workforce'),
- '5200':('Operating expenses','expense','other'), '5300':('Payment gateway expenses','expense','other'),
- '5400':('Depreciation expense','expense','other'), '5500':('Interest expense','expense','other'), '5600':('Income tax expense','expense','other')}
-CONTROL={'1120','1200','1210','1220','2200','2300','2310','2400','2410','1130','2100','2220'}
+from chart import CHART, CONTROL
 
 def line(account, debit=0, credit=0, party=None):
     return dict(account=account,debit=debit,credit=credit,party=party)

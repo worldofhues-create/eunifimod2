@@ -11,6 +11,7 @@ from pypdf import PdfReader
 from docx import Document
 import requests
 from engine import Invalid, money, rate, calculate, iso, month_date, clean, email, bounds_int, check_evidence
+if os.getenv('HCF_LEDGER_OFFLINE_MIGRATION')=='1':raise RuntimeError('Offline ledger migration must run separately with web workers stopped.')
 from store import tx, all_of, by_id, by_ref, add, save, blob, get_blob, audit, sec_get, sec_set, sec_del, engine
 import mail
 import books
@@ -19,6 +20,7 @@ import reconciliation
 import controls
 import adjustments
 import studio
+import identity
 from render import render as pdf_render, money as fmt
 ROOT=Path(__file__).parent
 PROD=os.getenv('APP_ENV')=='production'
@@ -44,10 +46,12 @@ def issuer_ready():return all(os.getenv(k) for k in ['ISSUER_NAME','ISSUER_ADDRE
 def get_actor(r):
     token=r.cookies.get('hcf_session','')
     if len(token)>100 or not token:raise HTTPException(401,'Sign in required.')
-    with tx() as c:s=sec_get(c,'session:'+digest(token))
-    if not s or s['email']!=ADMIN:raise HTTPException(401,'Sign in required.')
+    with tx() as c:
+        s=sec_get(c,'session:'+digest(token));p=identity.principal(c,sys.modules[__name__],s['email']) if s else None
+        if not p or not p['active'] or s.get('version')!=p['version'] or (p.get('change_required') and p.get('invite_expires',0)<time.time()):raise HTTPException(401,'Sign in required.')
+        s.update(role=p['role'],change_required=p.get('change_required',False))
     if r.method not in ('GET','HEAD') and not hmac.compare_digest(s['csrf'],r.headers.get('x-csrf-token','')):raise HTTPException(403,'Invalid request token.')
-    return s
+    identity.authorize(r,s);return s
 
 def rate_limit(c,key,limit,ttl):
     prev=sec_get(c,'limit:'+key) or {'n':0,'until':time.time()+ttl}
@@ -203,22 +207,26 @@ def health():
     return {'status':'ok'}
 @app.get('/')
 def home(r:Request):
-    try:get_actor(r);return HTMLResponse((ROOT/'static/index.html').read_text())
+    try:
+        s=get_actor(r)
+        if s.get('change_required') or s['role'] in identity.SCOPED:return RedirectResponse('/control',status_code=303)
+        return HTMLResponse((ROOT/'static/index.html').read_text())
     except HTTPException:return HTMLResponse((ROOT/'static/login.html').read_text())
 @app.get('/api/session')
 def session(r:Request):
-    s=get_actor(r);return {'email':s['email'],'csrf':s['csrf']}
+    s=get_actor(r);return {'email':s['email'],'csrf':s['csrf'],'role':s['role'],'change_required':s['change_required']}
 @app.post('/api/auth/start')
 def login_start(r:Request,d:dict):
     origin_guard(r)
     if not ready():raise HTTPException(503,'Admin email, password hash and Microsoft 365 sender must be configured.')
     addr=str(d.get('email',''))[:254].strip().lower();p=str(d.get('password',''))[:512];ip=r.client.host if r.client else 'unknown'
     with tx() as c:rate_limit(c,'login-ip:'+digest(ip),12,900);rate_limit(c,'login-account:'+digest(addr),6,900)
-    ok=password_ok(p)
-    if not hmac.compare_digest(addr,ADMIN) or not ok:raise HTTPException(401,'Invalid credentials.')
+    with tx() as c:principal=identity.principal(c,sys.modules[__name__],addr)
+    ok=identity.check_pw(p,principal['password_hash'] if principal and principal.get('password_hash') else PASSWORD)
+    if not principal or not principal['active'] or not ok or (principal.get('change_required') and principal.get('invite_expires',0)<time.time()):raise HTTPException(401,'Invalid credentials.')
     challenge=secrets.token_urlsafe(32);code=f'{secrets.randbelow(1000000):06d}'
-    with tx() as c:sec_set(c,'otp:'+digest(challenge),{'code':digest(challenge+':'+code),'attempts':0},300)
-    try:mail.send(ADMIN,'Hue Cycle Finance | verification code','Your one-time code is '+code+'. It expires in five minutes. Do not share it.')
+    with tx() as c:sec_set(c,'otp:'+digest(challenge),{'code':digest(challenge+':'+code),'attempts':0,'email':addr,'version':principal['version'],'expires':int(time.time()+300)},300)
+    try:mail.send(addr,'Hue Cycle Finance | verification code','Your one-time code is '+code+'. It expires in five minutes. Do not share it.')
     except Exception:
         with tx() as c:sec_del(c,'otp:'+digest(challenge))
         raise HTTPException(503,'Verification email could not be sent.')
@@ -229,11 +237,11 @@ def login_verify(r:Request,d:dict):
     if not re.fullmatch(r'\d{6}',code) or not challenge or len(challenge)>100:raise HTTPException(401,'Invalid or expired verification code.')
     key='otp:'+digest(challenge);valid=False
     with tx() as c:
-        s=sec_get(c,key)
-        if s and s['attempts']<5:
+        s=sec_get(c,key);p=identity.principal(c,sys.modules[__name__],s.get('email','')) if s else None
+        if s and p and p['active'] and p['version']==s.get('version') and s['attempts']<5 and not (p.get('change_required') and p.get('invite_expires',0)<time.time()):
             if hmac.compare_digest(s['code'],digest(challenge+':'+code)):
-                sec_del(c,key);token=secrets.token_urlsafe(32);sec_set(c,'session:'+digest(token),{'email':ADMIN,'csrf':secrets.token_urlsafe(32)},8*3600);audit(c,ADMIN,'auth.login','admin');valid=True
-            else:s['attempts']+=1;sec_set(c,key,s, min(300,60))
+                sec_del(c,key);token=secrets.token_urlsafe(32);sec_set(c,'session:'+digest(token),{'email':p['email'],'version':p['version'],'csrf':secrets.token_urlsafe(32)},8*3600);audit(c,p['email'],'auth.login','admin');valid=True
+            else:s['attempts']+=1;sec_set(c,key,s,max(1,s['expires']-int(time.time())))
     if not valid:raise HTTPException(401,'Invalid or expired verification code.')
     res=JSONResponse({'status':'signed_in'});res.delete_cookie('hcf_challenge',path='/');res.set_cookie('hcf_session',token,httponly=True,secure=SECURE,samesite='strict',max_age=8*3600,path='/');return res
 @app.post('/api/auth/logout')
@@ -431,7 +439,9 @@ def manual_journal(r:Request,d:dict):
     dt=iso(d.get('date'));key=clean(d.get('reference',''),100);lines=d.get('lines',[])
     if dt>today().isoformat() or not isinstance(lines,list) or len(lines)>100:raise Invalid('Invalid journal date or lines.')
     if any(not isinstance(l,dict) or l.get('account') in books.CONTROL for l in lines):raise Invalid('Control accounts must be posted through their source workflow.')
-    with tx() as c:return books.post(c,'manual','manual:'+key,dt,[books.line(l.get('account'),money(l.get('debit','0')),money(l.get('credit','0'))) for l in lines],s['email'],clean(d.get('memo',''),600),d.get('flow','operating'))
+    with tx() as c:
+        if identity.approval_required(c):raise Invalid('Submit a journal proposal for independent approval in Control Centre.')
+        return books.post(c,'manual','manual:'+key,dt,[books.line(l.get('account'),money(l.get('debit','0')),money(l.get('credit','0'))) for l in lines],s['email'],clean(d.get('memo',''),600),d.get('flow','operating'))
 
 @app.post('/api/books/recognise')
 def recognise(r:Request,d:dict):
@@ -444,6 +454,7 @@ def reverse_journal(r:Request,d:dict):
     s=get_actor(r);dt=iso(d.get('date'))
     if d.get('confirm') is not True or dt>today().isoformat():raise Invalid('Confirm reversal and date.')
     with tx() as c:
+        if identity.approval_required(c):raise Invalid('Submit a reversal proposal for independent approval in Control Centre.')
         j=must(c,'journal',d.get('journal_id'))
         if j['source']!='manual' or dt<j['date']:raise Invalid('Only manual journals can be reversed here. Source workflows need their own corrections.')
         return books.post(c,'reversal','reversal:'+j['id'],dt,[books.line(x['account'],x['credit'],x['debit'],x.get('party')) for x in j['lines']],s['email'],clean(d.get('reason',''),600),j['flow'],j['id'])
@@ -737,3 +748,5 @@ migration.install(sys.modules[__name__])
 workforce.install(sys.modules[__name__])
 
 studio.install(sys.modules[__name__])
+
+identity.install(sys.modules[__name__])

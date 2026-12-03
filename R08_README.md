@@ -1,0 +1,15 @@
+# Hue Cycle Financial OS / R08 reconstructed — Automation & Intelligence Studio
+
+This is a cumulative **local implementation candidate**, not production-qualified. R07 was recovered from its original complete archive. The previous R08 source was unavailable; the Studio has been reconstructed on top of R07. See `RELEASE_EVIDENCE.md` and `RELEASE_GATE.json`.
+
+## Run and verify
+Use the installation instructions in `R03_README.md`, import instructions in `R06_README.md`, and workforce setup in `R07_README.md`. Python dependencies are listed in `requirements.txt`; optional UI regeneration requires BeautifulSoup4. For synthetic isolated tests use `./verify.sh`; optional responsive Studio checks: `./verify.sh --browser` (requires Playwright and Chromium, `CHROMIUM_PATH` can override `/usr/bin/chromium`). The runner strips provider/database credentials, starts each fixture in its own interpreter, and bounds each check to 60 seconds. Do not run all legacy pytest modules together: each sets up a distinct database and auth fixture at import time. Test run does not touch an actual finance database.
+
+## Automation Studio
+Sign in as the administrator, open More > Automation Studio or the Automation application. Review the ten supported templates, configure an explicit enabled state, day threshold, optional minimum amount, local run time and admin email choice. Preview evaluates current records read-only. Manual Run approved rules only evaluates due enabled policies; it does not send mail. Daily digests are deduplicated by template/day; the CFO routine by completed month. Records preserve rule version and evidence. Changed/disabled rules and resolved daily digests suppress queued Studio mail. For periodic execution, `SCHEDULER_ENABLED=1` and `STUDIO_AUTOMATION_ENABLED=1` are both needed. External delivery additionally requires the configured mail provider and `AUTOMATION_ENABLED=1`. Default example values are off. Do not enable other automation flags as a side effect.
+
+Additional compulsory fields are configurable for client, project, task and timesheet forms. They supplement hard validation, and apply to relevant new entries, supported edits and structured/mapped migration. Fields do not mutate existing historic records. A newly configured requirement may block a previously valid import until reviewed and corrected. No arbitrary code, tax rates or approval bypass is accepted as a rule. The Studio produces review records, optional administrator email notifications, and provisional CFO snapshots. No new autonomous financial postings, payment or filing actions are enabled.
+
+The approved V6 shell, workforce policy engine, customer, employee and accountant interfaces are retained. Full UI-driven arbitrary conditions, cross-domain approvals, multi-user/tenant infrastructure, live providers, statutory qualification and production deployment remain open.
+
+The included GitHub Actions workflow is a candidate CI configuration for the synthetic tests; it has not run remotely.

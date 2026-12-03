@@ -54,6 +54,7 @@ def close_review(c,month,now):
     if any(x['status']=='unmatched' and x['date']<=end for x in all_of(c,'bank_line')):blockers.append('Unmatched imported bank statement lines.')
     if any(x['status']=='draft' and x['issue_date']<=end for x in all_of(c,'invoice')):blockers.append('Unissued invoice drafts in or before period.')
     if any(p['status']=='reported' and p['received_date']<=end for p in all_of(c,'payment')):blockers.append('Unconfirmed payment evidence in or before period.')
+    if any(p['status']=='pending' and p['date']<=end for p in all_of(c,'journal_proposal')):blockers.append('Independent journal review remains pending in or before period.')
     return dict(month=month,through=end,ar=ar,ap=ap,blockers=blockers,report=s,qualification='Administrative posting freeze only; not statutory close or confirmation of opening balances, tax or payroll compliance.')
 
 def install(a):
