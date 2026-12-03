@@ -1,0 +1,31 @@
+{
+  "metadata": {"organisation":"Illustrative service organisation", "period":"2026-10", "as_of":"2026-10-31", "comparison_period":"2026-09", "currency":"INR", "unit":"lakh", "basis":"Accrual; illustrative management accounts", "classification":"SYNTHETIC / NOT COMPANY ACCOUNTS", "audience":"CEO & Board", "version":"1.0", "timezone":"Asia/Kolkata"},
+  "pnl": {
+    "service_revenue":["16.40","18.00","20.00"],
+    "direct_people":["5.90","6.30","6.60"],
+    "contractors":["1.10","1.20","1.40"],
+    "production":["0.80","0.90","1.00"],
+    "indirect_people":["2.00","2.10","2.20"],
+    "office":["0.80","0.80","0.80"],
+    "software":["0.60","0.65","0.70"],
+    "sales_admin":["0.90","0.95","1.00"],
+    "depreciation":["0.40","0.40","0.40"],
+    "interest":["0.20","0.20","0.20"],
+    "tax_provision":["0.90","1.10","1.40"]
+  },
+  "balance_sheet": {
+    "cash":["10.00","11.35"],"ar":["9.00","11.20"],"tds_receivable":["0.60","0.80"],"prepaid":["1.20","1.50"],"gst_input":["0.50","0.70"],"ppe":["6.00","6.60"],
+    "ap":["3.20","3.80"],"salary_payable":["0.90","1.10"],"gst_output_payable":["0.80","1.00"],"tds_payable":["0.30","0.35"],"income_tax_payable":["1.10","1.40"],"deferred_revenue":["2.00","2.50"],"debt_current":["1.00","0.90"],"debt_noncurrent":["3.00","2.70"],"capital":["10.00","10.00"],"retained_earnings":["5.00","8.40"]
+  },
+  "activity": {"net_invoices":"18.50","output_gst":"2.88","receipts":"18.98","tds_confirmed":"0.20","capital_expenditure":"1.00","debt_repaid":"0.40","income_tax_paid":"0.80","gst_remitted":"2.68","input_gst_added":"0.20","input_gst_used":"0.00","vendor_tds_withheld":"0.25","vendor_tds_remitted":"0.20","gst_document_match":"2.52","gst_pending":"0.36","tds_evidence_matched":"0.12","tds_evidence_pending":"0.08","gst_input_review":"0.12"},
+  "clients": [
+    {"name":"Aster (demo)","revenue":"6.40","direct_people":"2.10","other_direct":"0.70","hours":440,"cash":"6.80","aging":["2.50","1.20","0.50","0.00"]},
+    {"name":"Meridian (demo)","revenue":"4.80","direct_people":"1.65","other_direct":"0.55","hours":340,"cash":"5.20","aging":["1.50","0.80","0.50","0.30"]},
+    {"name":"Northstar (demo)","revenue":"3.20","direct_people":"1.10","other_direct":"0.40","hours":240,"cash":"3.00","aging":["1.00","0.50","0.20","0.00"]},
+    {"name":"Atelier (demo)","revenue":"2.10","direct_people":"0.85","other_direct":"0.25","hours":180,"cash":"2.40","aging":["0.70","0.30","0.10","0.20"]},
+    {"name":"Other demo clients", "revenue":"1.50","direct_people":"0.60","other_direct":"0.20","hours":144,"cash":"1.58","aging":["0.30","0.20","0.10","0.30"]}
+  ],
+  "workforce":{"fte":12,"paid_hours":1920,"billable_hours":1152,"nonbillable_client_hours":192,"internal_hours":384,"leave_hours":192,"target_utilisation":"0.70","prior_utilisation":"0.58"},
+  "targets":{"cash":"13.00","ar":"9.00","cash_floor":"5.00"},
+  "forecast": {"start":"2026-11-01","receipts":["3.00","4.00","3.00","5.00","2.50","3.80","3.30","4.70","2.80","4.00","3.10","4.50","2.70"],"payments":["2.40","2.20","2.60","6.80","2.50","2.10","2.80","6.60","2.40","2.50","2.60","6.70","2.40"],"downside_collection_factor":"0.75","downside_cost_factor":"1.10","upside_acceleration":"1.50","upside_savings":"0.50"}
+}

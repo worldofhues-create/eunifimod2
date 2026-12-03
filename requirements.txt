@@ -1,0 +1,12 @@
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+python-multipart>=0.0.20,<1
+jinja2>=3.1,<4
+requests>=2.32,<3
+pypdf>=5.4,<7
+python-docx>=1.1,<2
+weasyprint>=65,<70
+num2words>=0.5.14,<1
+SQLAlchemy>=2.0,<3
+psycopg[binary]>=3.2,<4
+openpyxl>=3.1,<4
