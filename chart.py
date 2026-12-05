@@ -20,3 +20,9 @@ BANK_SLOTS=tuple(str(i) for i in range(1141,1145))
 CHART.update({code:(f'Bank / additional {i} (mapping required)','asset','cash') for i,code in enumerate(BANK_SLOTS,1)})
 CHART.update({'4210':('Gain on asset disposal','income','other'),'5410':('Loss on asset disposal','expense','other')})
 CONTROL.update(BANK_SLOTS+('1500','1590','5400','4210','5410'))
+
+# R14 reviewed payroll liabilities; no automatic statutory applicability/rates.
+PAYROLL_COMPONENT_ACCOUNTS={'income_tax':'2421','epf':'2422','esi':'2423','professional_tax':'2424','other_reviewed':'2425'}
+CHART.update({code:('Payroll / '+key.replace('_',' '),'liability','payroll') for key,code in PAYROLL_COMPONENT_ACCOUNTS.items()})
+CHART['5120']=('Employer contributions expense','expense','workforce')
+CONTROL.update(tuple(PAYROLL_COMPONENT_ACCOUNTS.values())+('5120',))

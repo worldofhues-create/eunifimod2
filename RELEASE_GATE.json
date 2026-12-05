@@ -1,6 +1,6 @@
 {
-  "release": "R13-assets-and-treasury",
-  "qualification_scope": "Cumulative local management-book workflows: additional INR accounts, reviewed exact transfers and clearing matches, cash asset acquisitions/disposals, completed-month straight-line depreciation and cutoff controls",
+  "release": "R14-R18-commissioning-candidate",
+  "qualification_scope": "Local reviewed payroll, integrated management FP&A, deterministic exception coordination, readiness preflight, INR financial statement interchange and gross group aggregation",
   "production_qualified": false,
   "production_mode_blocked": true,
   "postgresql_qualified": false,
@@ -9,15 +9,15 @@
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "canonical R12 07e7521 plus reviewed fixed asset lifecycle and bounded additional INR bank mapping",
+  "source": "Canonical R13 a81a7b9 plus bounded R14-R18 development batch",
   "open_gates": [
-    "actual PostgreSQL DDL, concurrency, full application regression and least-privilege role tests",
-    "PostgreSQL backup, recovery, schema upgrade and production security qualification",
-    "shared identity and granular all-source authorisation, relational operational subledgers, group consolidation and multi-currency",
-    "Indian statutory accounting, tax, payroll, multi-bank and live providers",
-    "historical company-data migration and reconciliation",
-    "complete CFO Studio, FP&A, autonomous Hues, external interfaces and global accounting",
-    "private remote source/CI, infrastructure and business pilot"
+    "Real PostgreSQL server, driver, migrations, concurrency and least-privilege qualification; independent security assessment and recovery",
+    "India GST sales issuance, statutory rates/applicability, payroll calculation and government filing",
+    "Live Microsoft 365, bank feeds, Razorpay merchant, settlements and disbursement qualification",
+    "Verified actual company data, opening balances, employment terms and CA sign-off",
+    "Complete HRMS, companion applications, universal workflow approvals, predictive model backtesting, complete approved CFO board pack",
+    "Global currency, accounting jurisdiction packs, intercompany eliminations and shared EUNIFI tenant/subscription integration",
+    "Private canonical remote repository, production infrastructure and business pilot"
   ],
   "statutory_review_local_qualified": true,
   "statutory_tax_compliance_qualified": false,
@@ -28,5 +28,9 @@
   "fixed_assets_management_book_local_qualified": true,
   "multi_bank_bounded_local_qualified": true,
   "statutory_asset_accounting_qualified": false,
-  "live_bank_feeds_qualified": false
+  "live_bank_feeds_qualified": false,
+  "reviewed_payroll_local_qualified": true,
+  "integrated_fpna_local_qualified": true,
+  "hues_case_local_qualified": true,
+  "interchange_local_qualified": true
 }

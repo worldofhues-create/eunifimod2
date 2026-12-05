@@ -1,0 +1,30 @@
+R13 source: a81a7b9
+{
+  "status": "bound",
+  "instance": {
+    "organisation_id": "synthetic-upgrade",
+    "entity_id": "primary",
+    "instance_id": "cdfc2c47-471e-487f-aed5-cfee9554b5da",
+    "document_series": "SYN",
+    "currency": "INR",
+    "isolation": "dedicated_database",
+    "legacy": false,
+    "schema_version": 10
+  }
+}
+New runtime rejects old unprovisioned chart: PASS
+{
+  "status": "bound",
+  "instance": {
+    "organisation_id": "synthetic-upgrade",
+    "entity_id": "primary",
+    "instance_id": "cdfc2c47-471e-487f-aed5-cfee9554b5da",
+    "document_series": "SYN",
+    "currency": "INR",
+    "isolation": "dedicated_database",
+    "legacy": false,
+    "schema_version": 10
+  }
+}
+Historical posting ID, value, cash and balance sheet retained: PASS
+New payroll accounts added: 6

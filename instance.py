@@ -33,7 +33,7 @@ LEGACY=Binding(LEGACY_ORG,LEGACY_ENTITY,LEGACY_ID,LEGACY_ORG,'','HCL')
 def configured():
     env=os.getenv('APP_ENV','development')
     # The release gate is compiled into this candidate. Environment flags cannot bypass it.
-    if env=='production':raise RuntimeError('R10 production is not commissioned. Use an isolated synthetic development instance; production requires a qualified release.')
+    if env=='production':raise RuntimeError('Production is not commissioned. Use an isolated synthetic development instance; production requires a qualified release.')
     if env not in ('development','staging','test'):raise RuntimeError('Unknown APP_ENV.')
     explicit=any(os.getenv(k) for k in KEYS)
     if not explicit:

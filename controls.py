@@ -62,6 +62,8 @@ def close_review(c,month,now):
     if not tax['itc_control']['reconciled']:blockers.append('Reviewed book input credit control differs from subledger.')
     import treasury
     blockers.extend(treasury.blockers(treasury.summary(c,start,end,tb)))
+    import payroll_review
+    blockers.extend(payroll_review.blockers(payroll_review.summary(c,start,end,tb)))
     return dict(month=month,through=end,ar=ar,ap=ap,blockers=blockers,report=s,qualification='Administrative posting freeze only; not statutory close or confirmation of opening balances, tax or payroll compliance.')
 
 def install(a):

@@ -1,0 +1,23 @@
+# R13 — Fixed assets and multi-bank treasury
+
+Date: 5 December 2026 (IST). Base: canonical R12 `07e7521`. Scope: bounded management-book asset lifecycle and additional INR bank accounts. No company records, live transactions, provider calls or statutory filings. Original Spectrum shell reused.
+
+## Delivered controls
+
+- Four additional fixed INR chart slots, independent statement batches and account-scoped duplicate/reference checks. Immutable account mappings via application. Exact same-date reviewed interbank transfer; additional-bank exact clearing match. All new journal-producing workflows require a distinct named administrator to approve and revalidate facts in the transaction. No bank instruction execution.
+- Reviewed cash-only asset capitalisation and disposal without GST/TDS implications; source PDF retained and checked against reviewed source identity. Unique asset tags and purchase/disposal document fingerprints, positive amounts, residual floor, date ordering, successive completed depreciation periods, and exact unmatched movement evidence. Journal controls reserve new asset/expense/gain/loss and additional-bank accounts from direct manual entry. Asset and bank events retain source references. Prior sealed journal records remain immutable.
+- Full-month straight-line management-book convention, cumulative integer-paise rounding, no disposal-month depreciation. Independent review for each depreciation posting. Historical CFO register and bank schedules are calculated at the reporting cutoff; original prior snapshot is not overwritten. Asset control discrepancies, overdue completed depreciation, pending proposals and unmatched secondary movements block administrative closing. General ledger balances are not certified bank balances.
+- Existing R12 workflows and routes retained. Older primary-bank fixtures without explicit account metadata resolve to the primary account; the initially detected scheduled CFO regression was corrected and the standalone Studio regression passed.
+- Offline migration rehearsal: actual R12 source created a disposable dedicated entity database with a posted capital journal. R13 startup before provision rejected the missing chart account. R13 `provision_entity.py --apply` added the accounts; original journal ID, amount and INR 1,200 closing recorded cash were preserved. No physical schema revision change. Production PostgreSQL migration remains unqualified.
+
+## Synthetic evidence
+
+Initial capital INR 10,000. Same-day transfer INR 5,000 from primary to reserve: total cash unchanged. Asset acquisition INR 1,200, residual INR 120, useful life 12 months; Oct and Nov depreciation INR 90 each, carrying value INR 1,020 at Nov close. Dec sale INR 800: INR 220 disposal loss, asset cost and accumulated depreciation controls zero after disposal. Secondary expense match INR 100 clears 1120. Dec ending primary INR 5,000 and reserve INR 4,500, total INR 9,500. Balance sheet balances. Nov historical asset carrying value remains INR 1,020. Tests also reject repeated approval, self-review, duplicate/conflicting imports, unmapped account, invalid transfer, GST/TDS-bearing transaction, over/under matched cost, skipped depreciation month, premature disposal, control-account bypass and unauthorized access; rounding conserves every paise. Browser checks exercise mapping, statement import, transfer proposal, review and evidence form against actual authenticated API responses, and responsive rendering at 320/390/768/1440.
+
+## Qualification boundaries
+
+Five total INR banks only; no dynamic chart or remapping, secondary-bank opening-balance workflow, automatic bank feeds, statement closing-balance proof, different-date/in-transit or FX transfers, secondary grouped matching, direct secondary tax deposit/Razorpay settlement, new payment instructions. No historical asset register import, payables/credit purchases, tax-bearing acquisition/disposal, tax depreciation, revaluation, impairment, partial sale, asset correction/reversal, automated depreciation job or statutory qualification. Existing legacy asset opening balances require explicit register reconciliation. Not an authorised CFO board pack. PostgreSQL, actual data, independent security, India statutory compliance, advanced payroll, live providers, complete forecasting, agents and international/EUNIFI work remain open. No production deployment.
+
+## Final verification
+
+`python verify.py --browser` exited 0: 18 automated tests across 12 isolated modules; 18/18 verification checks (including three JavaScript checks and three browser suites). Four viewport sizes passed for the treasury UI. Separate R12 dedicated-entity offline chart upgrade rehearsal passed.

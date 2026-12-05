@@ -162,7 +162,18 @@ def run_schedule():
             if diff==7:alert(c,'overdue:'+inv['id'],'Overdue invoice',inv['ref']+' remains outstanding.')
         if os.getenv('WORKFORCE_AUTOMATION_ENABLED')=='1':workforce.run(c,sys.modules[__name__])
         if os.getenv('STUDIO_AUTOMATION_ENABLED')=='1':studio.run(c,sys.modules[__name__])
+        if os.getenv('HUES_AUTOMATION_ENABLED')=='1':hues.run(c,sys.modules[__name__])
     return count
+
+def allow_collection_reminder(c,row):
+    if not row['ref'].startswith('reminder:'):return True
+    parts=row['ref'].split(':')
+    if len(parts)!=3:return False
+    inv=by_id(c,'invoice',parts[1]);cl=by_id(c,'client',inv['client_id']) if inv else None
+    if not inv or not cl or inv['status']!='issued' or inv.get('expected_balance',0)<=0 or inv.get('deferred') or cl.get('migration_hold') or cl['email']!=row['to']:return False
+    # Do not send stale amounts after a partial payment or credit. Review or regenerate instead.
+    expected='Expected outstanding payment: '+fmt(inv['expected_balance'])+'. Due '+inv['due_date']+'.'
+    return row['body']==expected and row.get('created_date')==today().isoformat()
 
 def deliver_outbox():
     if os.getenv('AUTOMATION_ENABLED')!='1' or not mail.configured():return 0
@@ -172,7 +183,7 @@ def deliver_outbox():
         with tx() as c:
             row=must(c,'outbox',id)
             if row['status']!='queued':continue
-            if not workforce.allow_queued_mail(c,row,sys.modules[__name__]) or not studio.allow_queued_mail(c,row,sys.modules[__name__]):
+            if not allow_collection_reminder(c,row) or not workforce.allow_queued_mail(c,row,sys.modules[__name__]) or not studio.allow_queued_mail(c,row,sys.modules[__name__]):
                 row['status']='cancelled_policy';save(c,'outbox',row);audit(c,'worker','mail.cancelled_policy',id);continue
             row['status']='sending';save(c,'outbox',row);b=get_blob(c,row['attachment']) if row['attachment'] else None;attachment=(b.name,b.data) if b else None
         try:mail.send(row['to'],row['subject'],row['body'],attachment);status='accepted'
@@ -416,7 +427,10 @@ def paid_payroll(r:Request,id:str,d:dict):
         p=must(c,'payroll',id);emp=must(c,'employee',p['employee_id'])
         if p['status']!='approved':raise Invalid('Approve payroll before confirming disbursement.')
         if dt<p.get('accounting_date',dt):raise Invalid('Backdated disbursement needs a controlled accounting correction.')
-        books.payroll_paid(c,p,s['email'],dt);ref=next_ref(c,'payslip','PAY');doc=base_doc('Salary slip',ref,today().isoformat(),emp['name'],p['period'],'Approved compensation and disbursement record',[('Contract gross salary',p['gross']),('Additional earnings',p['earnings']),('Reimbursements',p['reimbursements']),('Approved deductions',-p['deductions'])],'Net salary paid',p['net'],left=p['reason'],right='Disbursed '+dt+'\nReference: '+reference);pdf=blob(c,ref.replace('/','-')+'.pdf','application/pdf',pdf_render(doc));add(c,'payslip',dict(payroll_id=id,pdf_id=pdf),ref);p.update(status='paid',pdf_id=pdf,payslip_ref=ref,paid_date=dt,reference=reference);save(c,'payroll',p);audit(c,s['email'],'payroll.paid',id);queue(c,'payslip:'+id,emp['email'],'Hue Cycle Labs | Confidential salary slip','Your salary slip is attached.',pdf);return p
+        if p.get('structured'):
+            payroll_review.pay(c,p,d,dt,s['email'])
+        else:books.payroll_paid(c,p,s['email'],dt)
+        ref=next_ref(c,'payslip','PAY');doc=base_doc('Salary slip',ref,today().isoformat(),emp['name'],p['period'],'Approved compensation and disbursement record',[('Contract gross salary',p['gross']),('Additional earnings',p['earnings']),('Reimbursements',p['reimbursements']),('Total approved deductions',-p['deductions'])]+[('Of which: '+k.replace('_',' ').title(),-v) for k,v in p.get('components',{}).items() if v],'Net salary paid',p['net'],left=p['reason'],right='Disbursed '+dt+'\nReference: '+reference);pdf=blob(c,ref.replace('/','-')+'.pdf','application/pdf',pdf_render(doc));add(c,'payslip',dict(payroll_id=id,pdf_id=pdf),ref);p.update(status='paid',pdf_id=pdf,payslip_ref=ref,paid_date=dt,reference=reference);save(c,'payroll',p);audit(c,s['email'],'payroll.paid',id);queue(c,'payslip:'+id,emp['email'],'Hue Cycle Labs | Confidential salary slip','Your salary slip is attached.',pdf);return p
 @app.post('/api/expenses')
 def expense(r:Request,d:dict):
     s=get_actor(r);dt=iso(d.get('date'));amount=money(d.get('amount'))
@@ -689,6 +703,16 @@ def compute_cfo(month,connection=None):
         if data['forecast'] and data['forecast']['scenarios']['downside']['reserve_gap']>0:data['recommendations'].append('Downside scenario falls below the minimum reserve by '+fmt(data['forecast']['scenarios']['downside']['reserve_gap'])+'. Review forecast assumptions before authorising commitments.')
         data['asset_treasury']=treasury.summary(c,data['start'],data['end'],{x['account']:x['closing'] for x in data['trial_balance']})
         data['exceptions'].extend(treasury.blockers(data['asset_treasury']))
+        data['structured_payroll']=payroll_review.summary(c,data['start'],data['end'],{x['account']:x['closing'] for x in data['trial_balance']})
+        data['exceptions'].extend(payroll_review.blockers(data['structured_payroll']))
+        data['fpna']=fpna.period_summary(c,data)
+        if data['fpna']['forecast']:
+            f=data['fpna']['forecast']
+            if f['stale']:data['exceptions'].append('Integrated scenario is stale against its source ledger.')
+            else:
+                gap=max(x['reserve_gap'] for x in f['scenarios']['downside'])
+                if gap:data['recommendations'].append('Under saved downside assumptions, maximum reserve gap is '+fmt(gap)+'. Review collections, discretionary commitments and financing options.')
+        if data['fpna']['variance'] and data['fpna']['variance']['profit']<0:data['recommendations'].append('Recorded result is below latest approved budget by '+fmt(-data['fpna']['variance']['profit'])+'. Review revenue and cost variances; budget may be retrospective.')
         return data
 
 @app.get('/brand-logo')
@@ -735,6 +759,13 @@ def cfo_snapshot_pdf(r:Request,id:str):
         t=d['asset_treasury'];sections.append(dict(title='12 / Fixed assets (management books)',heads=['Asset','Cost','Accumulated','Carrying value','Status'],rows=[[x['tag']+' / '+x['name'],fmt(x['cost']),fmt(x['accumulated']),fmt(x['book_value']),x['status']] for x in t['assets']]))
         sections.append(dict(title='13 / Mapped bank GL balances (not certified statements)',heads=['Account','Book balance','Imported lines','Unmatched'],rows=[[x['account']+' / '+x['label'],fmt(x['book_balance']),str(x['imported_lines']),str(x['unmatched_lines'])] for x in t['banks']]))
         sections.append(dict(title='14 / Asset control reconciliation',heads=['Control','Book','Register','Status'],rows=[[k,fmt(x['book']),fmt(x['subledger']),'Reconciled' if x['reconciled'] else 'Review required'] for k,x in t['asset_controls'].items()]+[['Unposted depreciation',fmt(t['unposted_depreciation']),'','Review required' if t['unposted_depreciation'] else 'Clear']]))
+    if d.get('structured_payroll'):
+        p=d['structured_payroll'];sections.append(dict(title='15 / Reviewed payroll components',heads=['Measure','Amount'],rows=[['Gross including earnings',fmt(p['gross'])],['Employer contributions',fmt(p['employer_cost'])],['Reimbursements',fmt(p['reimbursements'])],['Employee deductions',fmt(p['deductions'])],['Net compensation',fmt(p['net'])]]+[[k.replace('_',' ').title()+' liability',fmt(v['register'])] for k,v in p['controls'].items()]))
+    if d.get('fpna'):
+        p=d['fpna'];sections.insert(0,dict(title='Executive summary / Actual versus budget',heads=['Measure','Actual','Budget','Variance'],rows=[[k.title(),fmt(v),fmt(p['budget'][k]) if p['budget'] else 'Not set',fmt(p['variance'][k]) if p['variance'] else 'Unavailable'] for k,v in p['actual'].items()]))
+        sections.append(dict(title='16 / Contribution after approved time cost only',heads=['Customer','Revenue','Allocated cost','Contribution'],rows=[[x['name'],fmt(x['revenue']),fmt(x['allocated_time_cost']) if x['allocated_time_cost'] is not None else 'Unavailable',fmt(x['contribution_after_priced_time']) if x['contribution_after_priced_time'] is not None else 'Unavailable'] for x in p['client_contribution']]))
+        if p['forecast']:
+            model=p['forecast'];sections.append(dict(title='17 / Integrated forecast — '+('STALE' if model['stale'] else 'management scenario'),heads=['Period / scenario','Profit','Recorded cash forecast','Reserve gap'],rows=[[x['month']+' / '+label,fmt(x['pnl']['profit']),fmt(x['cash_flow']['closing']),fmt(x['reserve_gap'])] for label,rs in model['scenarios'].items() for x in rs]));sections.append(dict(title='Forecast scope and assumptions',heads=None,rows=[model['qualification'],'Source ledger fingerprint: '+model['source_sha'],'Assumption basis: '+model['reason']]))
     return Response(report_pdf('Monthly CFO snapshot',d['month']+' / As of '+d['as_of']+' / Entity '+d.get('instance',{}).get('entity_id','primary')+' / Snapshot '+row['sha'][:16],sections,'PROVISIONAL — not an approved Board report or statutory accounts. No data from the illustrative template is used.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="cfo-provisional.pdf"'})
 
 @app.get('/api/portal/statement.pdf')
@@ -781,3 +812,16 @@ tax_settlement.install(sys.modules[__name__])
 
 import treasury
 treasury.install(sys.modules[__name__])
+
+import payroll_review
+payroll_review.install(sys.modules[__name__])
+
+import fpna
+fpna.install(sys.modules[__name__])
+
+import hues,exchange
+hues.install(sys.modules[__name__])
+exchange.install(sys.modules[__name__])
+
+import commissioning
+commissioning.install(sys.modules[__name__])
