@@ -14,3 +14,9 @@ CHART={
  '5400':('Depreciation expense','expense','other'), '5500':('Interest expense','expense','other'), '5600':('Income tax expense','expense','other')}
 CONTROL={'1120','1200','1210','1220','2200','2300','2310','2400','2410','1130','2100','2220'}
 
+
+# Bounded additional INR bank slots; each is bound once to a reviewed account.
+BANK_SLOTS=tuple(str(i) for i in range(1141,1145))
+CHART.update({code:(f'Bank / additional {i} (mapping required)','asset','cash') for i,code in enumerate(BANK_SLOTS,1)})
+CHART.update({'4210':('Gain on asset disposal','income','other'),'5410':('Loss on asset disposal','expense','other')})
+CONTROL.update(BANK_SLOTS+('1500','1590','5400','4210','5410'))

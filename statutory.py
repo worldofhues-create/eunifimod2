@@ -148,7 +148,7 @@ def install(a):
     @app.post('/api/statutory/documents')
     async def upload(r:Request,file:UploadFile=File(...)):
         who=actor(r);f=await r.form();kind=f.get('kind');ref=clean(f.get('reference',''),180);data=await file.read(a.MAX_UPLOAD+1)
-        if kind not in ('rule','supplier_invoice','gstr2b','withholding','tds_challan','itc_reversal') or len(data)>a.MAX_UPLOAD or not data.startswith(b'%PDF'):raise Invalid('Upload a relevant PDF under 10 MB.')
+        if kind not in ('rule','supplier_invoice','gstr2b','withholding','tds_challan','itc_reversal','asset_purchase','asset_disposal') or len(data)>a.MAX_UPLOAD or not data.startswith(b'%PDF'):raise Invalid('Upload a relevant PDF under 10 MB.')
         try:
             p=PdfReader(io.BytesIO(data),strict=True)
             if p.is_encrypted or not 1<=len(p.pages)<=150:raise ValueError()

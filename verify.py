@@ -5,7 +5,7 @@ all files in a single Python interpreter is deliberately unsupported.
 """
 import os,sys,subprocess,pathlib,json,time,concurrent.futures
 ROOT=pathlib.Path(__file__).resolve().parent
-MODULES=['test_finance','test_operations','test_controls','test_adjustments','test_migration','test_workforce','test_studio','test_foundation','test_instances','test_statutory','test_tax_settlement']
+MODULES=['test_finance','test_operations','test_controls','test_adjustments','test_migration','test_workforce','test_studio','test_foundation','test_instances','test_statutory','test_tax_settlement','test_treasury']
 # Only pass OS/runtime settings, not DATABASE_URL, provider keys, issuer data or app flags.
 ALLOW={'PATH','HOME','LANG','LC_ALL','LC_CTYPE','SYSTEMROOT','WINDIR','TMP','TEMP','TMPDIR','LD_LIBRARY_PATH','DYLD_LIBRARY_PATH','SSL_CERT_FILE','SSL_CERT_DIR','VIRTUAL_ENV'}
 env={k:v for k,v in os.environ.items() if k in ALLOW};env.update(PYTHONPATH=str(ROOT),APP_ENV='development',COOKIE_SECURE='0',SCHEDULER_ENABLED='0',AUTOMATION_ENABLED='0',AUTO_ISSUE_ENABLED='0',WORKFORCE_AUTOMATION_ENABLED='0',STUDIO_AUTOMATION_ENABLED='0',ALLOW_AI_CONTRACTS='0',RAZORPAY_TEST_ENABLED='0',TZ_NAME='Asia/Kolkata',PYTHONUNBUFFERED='1')
@@ -14,6 +14,7 @@ checks += [(name,['node','--check',name]) for name in ('live.js','static/workfor
 if '--browser' in sys.argv:
     checks.append(('browser_studio',[sys.executable,'tests/browser_studio.py']))
     checks.append(('browser_control',[sys.executable,'tests/browser_control.py']))
+    checks.append(('browser_treasury',[sys.executable,'tests/browser_treasury.py']))
     if 'CHROMIUM_PATH' in os.environ:env['CHROMIUM_PATH']=os.environ['CHROMIUM_PATH']
     if 'CAPTURE_DIR' in os.environ:env['CAPTURE_DIR']=os.environ['CAPTURE_DIR']
 def run(check):

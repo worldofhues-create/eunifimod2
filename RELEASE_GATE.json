@@ -1,6 +1,6 @@
 {
-  "release": "R12-reviewed-tax-settlement",
-  "qualification_scope": "R11 local workflows plus reviewed supplier deduction at first credit, statement-backed principal-only deposits, partial component book ITC reversals and cutoff controls",
+  "release": "R13-assets-and-treasury",
+  "qualification_scope": "Cumulative local management-book workflows: additional INR accounts, reviewed exact transfers and clearing matches, cash asset acquisitions/disposals, completed-month straight-line depreciation and cutoff controls",
   "production_qualified": false,
   "production_mode_blocked": true,
   "postgresql_qualified": false,
@@ -9,7 +9,7 @@
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "canonical R11 2811056 plus reviewed supplier withholding, principal deposits and book ITC reversals",
+  "source": "canonical R12 07e7521 plus reviewed fixed asset lifecycle and bounded additional INR bank mapping",
   "open_gates": [
     "actual PostgreSQL DDL, concurrency, full application regression and least-privilege role tests",
     "PostgreSQL backup, recovery, schema upgrade and production security qualification",
@@ -24,5 +24,9 @@
   "statutory_filing_enabled": false,
   "supplier_withholding_local_qualified": true,
   "tds_deposit_local_qualified": true,
-  "book_itc_reversal_local_qualified": true
+  "book_itc_reversal_local_qualified": true,
+  "fixed_assets_management_book_local_qualified": true,
+  "multi_bank_bounded_local_qualified": true,
+  "statutory_asset_accounting_qualified": false,
+  "live_bank_feeds_qualified": false
 }

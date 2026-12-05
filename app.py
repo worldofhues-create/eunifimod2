@@ -687,6 +687,8 @@ def compute_cfo(month,connection=None):
         overdue=sum(x['open'] for x in data['payables'] if x['due_date']<asof)
         if overdue>0:data['recommendations'].append('Review overdue vendor obligations of '+fmt(overdue)+' against cash availability.')
         if data['forecast'] and data['forecast']['scenarios']['downside']['reserve_gap']>0:data['recommendations'].append('Downside scenario falls below the minimum reserve by '+fmt(data['forecast']['scenarios']['downside']['reserve_gap'])+'. Review forecast assumptions before authorising commitments.')
+        data['asset_treasury']=treasury.summary(c,data['start'],data['end'],{x['account']:x['closing'] for x in data['trial_balance']})
+        data['exceptions'].extend(treasury.blockers(data['asset_treasury']))
         return data
 
 @app.get('/brand-logo')
@@ -729,6 +731,10 @@ def cfo_snapshot_pdf(r:Request,id:str):
         st=d['statutory_book_summary'];sections.append(dict(title='10 / Reviewed supplier GST and book ITC (not statutory claim)',heads=['Component','Reviewed supplier GST','Book ITC reclassified'],rows=[[k.upper(),fmt(st['purchase_tax'][k]),fmt(st['book_itc_reclassified'][k])] for k in ('cgst','sgst','igst','total')]))
     if d.get('statutory_book_summary',{}).get('tds_control') is not None:
         st=d['statutory_book_summary'];sections.append(dict(title='11 / Reviewed withholding and book credit controls',heads=['Measure','Amount / status'],rows=[['Withheld in period',fmt(st['tds_withheld'])],['Deposited principal in period',fmt(st['tds_deposited'])],['Withholding outstanding',fmt(st['tds_open'])],['Past reviewed due date',fmt(st['tds_overdue'])],['Book ITC reversed in period',fmt(st['itc_reversed']['total'])],['Withholding control','Reconciled' if st['tds_control']['reconciled'] else 'Review required'],['Book input credit control','Reconciled' if st['itc_control']['reconciled'] else 'Review required']]))
+    if d.get('asset_treasury'):
+        t=d['asset_treasury'];sections.append(dict(title='12 / Fixed assets (management books)',heads=['Asset','Cost','Accumulated','Carrying value','Status'],rows=[[x['tag']+' / '+x['name'],fmt(x['cost']),fmt(x['accumulated']),fmt(x['book_value']),x['status']] for x in t['assets']]))
+        sections.append(dict(title='13 / Mapped bank GL balances (not certified statements)',heads=['Account','Book balance','Imported lines','Unmatched'],rows=[[x['account']+' / '+x['label'],fmt(x['book_balance']),str(x['imported_lines']),str(x['unmatched_lines'])] for x in t['banks']]))
+        sections.append(dict(title='14 / Asset control reconciliation',heads=['Control','Book','Register','Status'],rows=[[k,fmt(x['book']),fmt(x['subledger']),'Reconciled' if x['reconciled'] else 'Review required'] for k,x in t['asset_controls'].items()]+[['Unposted depreciation',fmt(t['unposted_depreciation']),'','Review required' if t['unposted_depreciation'] else 'Clear']]))
     return Response(report_pdf('Monthly CFO snapshot',d['month']+' / As of '+d['as_of']+' / Entity '+d.get('instance',{}).get('entity_id','primary')+' / Snapshot '+row['sha'][:16],sections,'PROVISIONAL — not an approved Board report or statutory accounts. No data from the illustrative template is used.'),media_type='application/pdf',headers={'Content-Disposition':'attachment; filename="cfo-provisional.pdf"'})
 
 @app.get('/api/portal/statement.pdf')
@@ -772,3 +778,6 @@ import statutory
 statutory.install(sys.modules[__name__])
 import tax_settlement
 tax_settlement.install(sys.modules[__name__])
+
+import treasury
+treasury.install(sys.modules[__name__])
