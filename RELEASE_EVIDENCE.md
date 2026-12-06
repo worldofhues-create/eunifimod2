@@ -1,21 +1,23 @@
-# R20 engineering and qualification evidence
+# R21 release evidence — local functional candidate
 
-## Scope and source
-Canonical R19 `e5b4fa2` recovered from Git history. R20 is an incremental local candidate; source, original R19 documents and prior history are preserved. No remote commit/deploy or payment occurred. Better Auth remains excluded. No business data imported. All new tests use synthetic data. Production startup remains deliberately blocked.
+Base: R20 commit `e20e6c2`. First-party authentication retained; no Better Auth. No live transactions, statutory filings, production activation or modifications to existing cloud databases or remote repositories.
 
-## Implemented and exercised
-1. Exact signed P&L management allocation with source-line identifiers, coverage, project/client association, fixed customer revenue attribution, independent approval, stale detection and immutable Board snapshot inclusion. Example: INR 1000 income, INR 600 expense, INR 100 credit -> INR 500 profit; INR 600 client profit and INR -100 explicit corporate result. Source journal unchanged. Incorrect coverage and association, and self-approval are rejected.
-2. Typed AND/OR workflows for nine evidence templates. Read-only preview, immutable version approval, owner suspension, assignment, duplicate-safe internal case creation, reassessment when facts change/disappear, closure refusal while source remains active. No payments, email, tax filings or financial postings. Conditions operate on supported facts, not arbitrary code.
-3. Conditional required fields for supported four forms; checked project creation, status transition, edit bypass and historical import failure; task urgent estimate rules. Validated fields are the actual persisted values, including edits. Broader fields/workflows remain open.
-4. Employee optional companion server endpoints: consent, scoped token, isolation, rate limit, ignored pause/closed/stale sessions, revocation and access-version invalidation. Extension source is included and syntax checked; actual installed extension/HTTPS not run. No data beyond coarse activity counters; not hours or payroll evidence. Retention deletion and approved policy required.
-5. Timestamp-aware FP&A comparison: synthetic forecast created before January, December comparison excluded from predictive totals, January actual revenue INR 800 vs INR 1000 forecast yields INR 200 absolute error. Base ledger correction invalidates comparison. No claim of predictive accuracy on real records.
-6. UI integrated in existing Spectrum shell. Browser test submits exact allocation and workflow proposals through authenticated API bridge. Both screens pass 1440, 768, 390, 320 px; mobile and desktop captures available. This bridge is not a live HTTPS or browser extension rollout.
+## Executed checks
 
-## Actual verification and caveats
-- First grouped runner: first eight modules passed (10 tests); outer command timed out before completion. See `evidence/R20_initial_regression.log`.
-- Isolated entity pytest log reports all four tests passed in 36.88s, although outer command timed out rather than returning a clean process exit. See `evidence/R20_instance_pytest.log`.
-- Subsequent isolated modules passed with exit 0: statutory (1), tax settlement (1), treasury (2), commissioning batch (2), R19 (1) and R20 (1). Thus all 22 API tests produced passing results during the batch, across multiple revisions/runs; **not a clean full verification of the final exact commit**. Later final partial rerun passed finance, operations, controls, adjustments, migration and workforce before another timeout. See `evidence/R20_final_regression_partial.log`. Final targeted R20 test covers the last changes, including fact-change reassessment and forecast comparisons. Seven JS syntax checks plus employee inline script syntax checked. Browser R20 passed twice, including after the forecast UI addition. Earlier browser suites have not all been rerun on final code. Remaining cumulative gate stays open.
-- PostgreSQL binaries/driver unavailable; bounded driver download attempt failed (log attached). No genuine server, concurrency, migration, least-privilege or security qualification. CI entry prepared. No R19-to-R20 upgrade rehearsal completed.
-- Regulatory and external gates remain open. CA qualification, actual reconciled books, production provider credentials, approved payroll policies, statutory issuance/filings, real historical backtesting, installed companion and privacy review, global statutory/currency support, and EUNIFI first-party identity/application integration are not accomplished. Configuration presence is not qualification.
+- Original R20 baseline: all 15 isolated API modules (22 unique tests), seven JavaScript syntax checks and five browser suites returned 0; full verifier result summary preserved in `evidence/R21_R20_baseline.log`.
+- R21: `python verify.py --browser` completed with exit **0**; all 16 API modules (23 unique tests), eight JavaScript checks and six browser suites returned 0. See `evidence/R21_Verification.log`. Synthetic data and isolated SQLite, not production PostgreSQL.
+- New HRMS API and browser coverage: approved half-day entitlements and reservations; half-day leave and roster capacity; independent approval and employee isolation; preserved raw attendance, stale-evidence correction detection; load estimates excluding parent double-counting; 30-day activity retention and employee-authorised erasure. Browser checks exercise 320/390/768/1440 px with real authenticated local API responses via a sandbox-compatible bridge, not deployed HTTPS.
+- R20-to-R21 upgrade rehearsal uses actual old Git worktree and synthetic persistent database. Journal, financial statements, employee, raw attendance, legacy leave and saved workforce report identical; live report compatibility passed. See `evidence/R21_Upgrade.log` and `evidence/R21_upgrade_fixture.py`.
+- Prior browser navigation attempt hit sandbox navigation restriction, not a product qualification; the API bridge was then used successfully. No installed companion or actual customer data tested.
 
-Release status: **local functional candidate only**. `RELEASE_GATE.json` is the fail-closed gate registry. No external production or statutory activation approved.
+## Scope and design choices
+
+Reviewed same-day rosters and corrections; managed leave uses approved calendar-year half-day units, without assumed statutory entitlements or automatic wage effects. Prospective policy changes cannot invalidate already charged managed leave. Resource capacity uses approved working schedules and integer remaining leaf-task effort, not a critical-path optimizer. Original attendance and saved reports are immutable. Activity telemetry retention is separate from books, attendance and audit evidence. Existing Spectrum/workforce interface patterns and first-party sessions reused.
+
+## Production qualification: blocked
+
+PostgreSQL unavailable locally. Official dependency download paths failed; creation of a separate Neon qualification project was refused by the connected Vercel-managed organisation. Existing project was not modified. See `evidence/R21_PostgreSQL_Blockers.md`. The PostgreSQL CI workflow now includes R21 but has not run against PostgreSQL. The gate remains fail-closed.
+
+Substantive work remains on advanced employment lifecycle and complex shifts, statutory computations and filings, live providers, full project collaboration and workflow approvals, installed companion and field privacy, autonomous model-backed Hues, actual-data backtesting, global accounting and the production EUNIFI integration. Actual company opening balances and approved policies, CA review, security and recovery validation, and a signed-off pilot/board report remain necessary. `RELEASE_GATE.json` lists open gates. Passing synthetic regressions does not establish statutory or production compliance.
+
+Release gate metadata was updated after the cumulative run; the commissioning browser suite was re-executed against the updated gates and returned 0. See `evidence/R21_Gate_Browser_Recheck.log`.

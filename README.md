@@ -1,19 +1,23 @@
-# Hue Cycle Financial OS / R20 local functional candidate
+# Hue Cycle Financial OS / R21
 
-Cumulative continuation of R19 (`e5b4fa2`), preserving Spectrum UI, first-party authentication (no Better Auth), sealed accounting and dedicated entity architecture. **Production mode remains blocked.** All data used in the new tests is synthetic.
+## Local functional candidate, not a production approval
 
-## New workspaces
-- Client & project profitability: select a closed month, allocate every posted P&L line using positive magnitudes, preserve signed credit reversals, submit complete allocation, and obtain independent administrator approval. Corporate/shared overhead remains explicit. Customer-linked service revenue cannot be reassigned. The reviewed management view reconciles to recorded P&L and is included in frozen CFO snapshots. Re-review after a historical ledger change. This is a management allocation, not additional expense or statutory posting. Draft allocation currently supports four splits per line in the default UI; the API supports up to 100.
-- Workflow builder: configure typed AND/OR conditions on nine supported evidence triggers, preview without saving, submit a version for independent approval, and create assigned internal cases on demand or through the opt-in scheduler. Cases retain original evidence and are flagged for reassessment on changed facts or rule activation. Duplicate unresolved cases and false closure of current exceptions are rejected. No unrestricted external execution. Owner can suspend a version. Both available action classes are internal case classifications.
-- Automation Studio: optional conditional mandatory fields on supported client, project, task and timesheet forms and supported imports. Validates actual persisted fields on edits, not ignored request keys. Mandatory core controls are non-disableable. This is not a general form designer for every application.
-- FP&A: use Review forecast accuracy in the saved scenario panel. It compares completed posted months with a frozen base scenario and constant-base benchmark. Only forecasts actually saved before the target month are included in predictive error sums; within-period and retrospective comparisons are labelled. Changes to the base ledger invalidate comparisons. These diagnostics do not qualify predictive models or certify provisional actuals.
-- Optional Work Companion: explicit employee pairing from the employee policy workspace, scoped revocable 30-day token, and separate Chromium MV3 extension in `integrations/work-companion/`. Only coarse active/idle/locked/unknown sample counts during an explicitly open unpaused same-day attendance session. No URLs, browsing history, keystrokes, location, screenshots or productivity/payroll inference. The endpoint is tested locally; actual installed browser and HTTPS operation are unqualified. No continuous location collection. Retention deletion, legal/privacy review and device rollout are still needed. The last 90 visible sample aggregates are a display limit, not automatic deletion.
+Cumulative R20 baseline: `e20e6c2`. No Better Auth dependency, remote repository changes, live data imports, payments or statutory filings.
 
-## Run and verify
-See `R19_README.md`, `AUTH_ARCHITECTURE.md`, and prior release documentation for setup, provisioning and inherited controls. Use disposable synthetic records. `python verify.py --browser` adds the R20 API/browser checks, isolates per-module database state and strips production credentials. Run individual test modules if an outer execution timeout interrupts a group. `python commissioning.py` remains a non-secret preflight, not production authorisation. PostgreSQL CI is prepared but has not been run against a server.
+### New functions
+- **People & planning**: `/hrms` for owner/administrator and `/people/hrms` for authorised employee self-service. Existing `/workforce` and project console navigation lead to the new module. First-party authentication and approved Spectrum/workforce styling are preserved.
+- **Leave entitlements**: explicit reviewed calendar-year category grants in integer half-day units. Pending leave reserves units; rejection/cancellation releases reservations. Managed leave charges approved scheduled workdays, excludes holidays and non-workdays, supports one-day first/second-half leave and requires independent review. Prospective policy/holiday changes that would alter already charged managed leave are blocked. Existing unmanaged leave remains compatible; no assumed legal entitlements, carryover, accrual, encashment or wage effects.
+- **Dated rosters**: separately reviewed same-day overrides (working day or day off). Active employee, prospective date and base policy required; no overlapping leave or holidays; no overnight/split shifts. Applied to workforce reports and reminder scheduling. No general shift bid/exchange or rotation engine.
+- **Attendance regularisation**: employee or admin proposes reviewed same-day presence, start/end and aggregate breaks; independent approval rechecks the raw-session/pause fingerprint. No raw event overwrite or fictional timestamps; live reports show correction ID and stale flag, saved reports remain immutable. Open/cross-day sessions require separate review; no automatic payroll consequences.
+- **Resource planning**: `/api/projects/capacity?start=YYYY-MM-DD&end=YYYY-MM-DD` for a current/future 93-day view. Approved schedule, holiday, roster and leave determine capacity; integer estimated remaining leaf-task effort is allocated proportionally across the complete remaining task window up to one year. Parent estimates excluded to avoid double counting; missing estimates, overdue work, unavailable workers and unknown capacity are flagged. Read-only board, daily loads and overload report. Not a full critical-path or resource optimiser.
+- **Companion privacy**: 30-day local-day activity sample retention (scheduled sweep, employee view and pulse), employee-authorised deletion of their own optional samples only. Original attendance, payroll and audit records remain intact. Raw backups follow their own retention policy; installed HTTPS companion remains unqualified.
 
-## Upgrade
-New record categories use existing generic record storage. No new chart account or relational ledger schema change. Stop all workers and rehearse migration from an isolated backup; do not mix versions. No R19-to-R20 upgrade rehearsal was completed in this turn. Preserve prior sealed reports and source history. New external execution defaults to disabled.
+### Run
+```sh
+python -m pip install -r requirements.txt pytest beautifulsoup4 playwright
+# Development only; read previous README and .env.example for local provisioning and credentials.
+python verify.py --browser
+# PostgreSQL: use .github/workflows/postgres-qualification.yml with fresh synthetic hcf_test_* databases.
+```
 
-## Release boundary
-See `RELEASE_EVIDENCE.md` and `RELEASE_GATE.json`. Native GST issuance/returns, statutory payroll, complete HRMS, general workflow actions, model-backed Hues, live integrations, PostgreSQL, security/hosting, global accounting and EUNIFI application/identity migration remain outstanding. No real business records or external account changes occurred.
+See `R20_README.md` and earlier release documents for existing operation and setup. No production activation approved. See `RELEASE_EVIDENCE.md`, `RELEASE_GATE.json`, and `evidence/R21_PostgreSQL_Blockers.md` for qualification status.

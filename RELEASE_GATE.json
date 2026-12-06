@@ -1,6 +1,6 @@
 {
-  "release": "R20-local-functional-candidate",
-  "qualification_scope": "Local synthetic verification of reviewed ledger-bound management allocations, typed governed internal workflows, conditional form policies, companion endpoint controls and timestamp-aware forecast comparisons. Cumulative command did not return a clean final exit.",
+  "release": "R21-local-functional-candidate",
+  "qualification_scope": "Cumulative R20 and R21 isolated synthetic SQLite/API, JavaScript and browser verification passed; reviewed leave, same-day rosters, attendance corrections, resource capacity and companion retention implemented. Production, external integrations, real-record and PostgreSQL gates remain open.",
   "production_qualified": false,
   "production_mode_blocked": true,
   "postgresql_qualified": false,
@@ -9,16 +9,16 @@
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "Canonical R19 e5b4fa2 plus R20 implementation",
+  "source": "Canonical R20 e20e6c2 plus R21 implementation",
   "open_gates": [
-    "Real PostgreSQL server, driver, migration/concurrency/least-privilege execution and independent security review, secure hosting and backup/recovery drill",
-    "CA-qualified native GST sales issuance, statutory credit notes, GST utilisation, official GST/TDS filing/verification, statutory payroll and depreciation (reviewed external documents/book amounts are not qualification)",
-    "Live Microsoft 365, bank connectivity, Razorpay merchant/webhook/settlement/disbursement qualification and authorised external actions",
-    "Verified company records, opening balances, approved employment/accounting policies and actual business pilot",
-    "Complete HRMS and project collaboration; installed HTTPS companion validation, privacy policy/retention and permitted field-work support; broader workflow actions and multi-level approvals; autonomous model-backed Hues; actual allocation-policy sign-off; model backtesting on real, verified historical data.",
-    "Global currencies, local statutory packs and legal consolidation; actual EUNIFI auth replacement, shared identity/entitlements, tenant/subscription integration and private canonical remote repository",
-    "Approved CEO/Board report from reconciled and signed-off actual financial records; local report remains provisional",
-    "Obtain a clean final full regression/browser run (grouped commands timed out; individual passing outputs are preserved)."
+    "Real disposable PostgreSQL server and driver; execute migrations, concurrency and least-privilege tests; independent security, hosting and backup/recovery qualification.",
+    "CA-qualified native GST issuance, statutory credit notes, GST utilisation, GST/TDS filing and verification, statutory payroll and depreciation.",
+    "Live Microsoft 365, bank feeds, Razorpay merchant/webhook/settlement/disbursement qualification and authorised external actions.",
+    "Actual company records, opening balances, approved employment/accounting and allocation policies, and business pilot.",
+    "Advanced HRMS: overnight/split shifts, legal leave accrual/carryover, employment lifecycle; full project collaboration and resource optimisation.",
+    "Installed HTTPS companion, privacy and field-work qualification; broader workflow actions and multi-level approvals; autonomous model-backed Hues and real-record predictive validation.",
+    "Global currencies, local statutory packs and consolidation; actual EUNIFI first-party identity/entitlements, tenant/subscription integration and private canonical remote repository.",
+    "Approved CEO/Board report from reconciled, signed-off actual financial records."
   ],
   "statutory_review_local_qualified": true,
   "statutory_tax_compliance_qualified": false,
@@ -48,5 +48,14 @@
   "companion_installed_https_qualified": false,
   "forecast_comparison_local_qualified": true,
   "predictive_model_qualified": false,
-  "cumulative_final_verification_exit_confirmed": false
+  "cumulative_final_verification_exit_confirmed": true,
+  "r20_cumulative_regression_passed": true,
+  "reviewed_leave_management_local_qualified": true,
+  "same_day_roster_local_qualified": true,
+  "attendance_correction_local_qualified": true,
+  "resource_capacity_local_qualified": true,
+  "companion_sample_retention_local_qualified": true,
+  "r20_to_r21_upgrade_local_qualified": true,
+  "advanced_hrms_complete": false,
+  "full_project_collaboration_qualified": false
 }

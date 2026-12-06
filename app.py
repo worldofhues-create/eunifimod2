@@ -133,6 +133,7 @@ def issue(c,inv,actor):
 def run_schedule():
     now=today();count=0
     with tx() as c:
+        companion.expire_samples(c)
         for client in all_of(c,'client'):
             if client['status']!='active' or client.get('migration_hold'):continue
             days=(date.fromisoformat(client['end'])-now).days
@@ -849,3 +850,8 @@ workflows.install(sys.modules[__name__])
 
 import companion
 companion.install(sys.modules[__name__])
+
+import hrms
+hrms.install(sys.modules[__name__])
+import capacity
+capacity.install(sys.modules[__name__])

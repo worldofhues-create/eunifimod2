@@ -1,0 +1,320 @@
+
+=== test_finance ===
+..                                                                       [100%]
+2 passed in 7.39s
+PASS
+
+=== test_operations ===
+.                                                                        [100%]
+1 passed in 7.36s
+PASS
+
+=== test_controls ===
+.                                                                        [100%]
+1 passed in 3.25s
+PASS
+
+=== test_adjustments ===
+.                                                                        [100%]
+1 passed in 22.38s
+PASS
+
+=== test_migration ===
+.                                                                        [100%]
+1 passed in 5.88s
+PASS
+
+=== test_workforce ===
+.                                                                        [100%]
+1 passed in 3.42s
+PASS
+
+=== test_studio ===
+.                                                                        [100%]
+1 passed in 4.77s
+PASS
+
+=== test_foundation ===
+..                                                                       [100%]
+2 passed in 19.01s
+PASS
+
+=== test_instances ===
+....                                                                     [100%]
+4 passed in 101.04s (0:01:41)
+PASS
+
+=== test_statutory ===
+.                                                                        [100%]
+1 passed in 6.62s
+PASS
+
+=== test_tax_settlement ===
+.                                                                        [100%]
+1 passed in 7.69s
+PASS
+
+=== test_treasury ===
+..                                                                       [100%]
+2 passed in 5.50s
+PASS
+
+=== test_commissioning_batch ===
+..                                                                       [100%]
+2 passed in 6.55s
+PASS
+
+=== test_r19 ===
+.                                                                        [100%]
+1 passed in 14.30s
+PASS
+
+=== test_r20 ===
+.                                                                        [100%]
+1 passed in 9.84s
+PASS
+
+=== test_r21 ===
+.                                                                        [100%]
+1 passed in 7.56s
+PASS
+
+=== live.js ===
+
+PASS
+
+=== static/workforce.js ===
+
+PASS
+
+=== static/control.js ===
+
+PASS
+
+=== static/hrms.js ===
+
+PASS
+
+=== integrations/eunifi/statement.mjs ===
+
+PASS
+
+=== integrations/eunifi/signed-statement.mjs ===
+
+PASS
+
+=== integrations/work-companion/worker.js ===
+
+PASS
+
+=== integrations/work-companion/popup.js ===
+
+PASS
+
+=== browser_r21 ===
+.                                                                        [100%]
+1 passed in 8.27s
+PASS
+
+=== browser_studio ===
+Studio width 1440 PASS
+Studio width 768 PASS
+Studio width 390 PASS
+Studio width 320 PASS
+Config, field policy, preview, themes: PASS
+Entity settings width 1440 PASS
+Entity settings width 768 PASS
+Entity settings width 390 PASS
+Entity settings width 320 PASS
+Statutory workspace width 1440 PASS
+Statutory workspace width 768 PASS
+Statutory workspace width 390 PASS
+Statutory workspace width 320 PASS
+PASS
+
+=== browser_control ===
+Control owner width 1440 PASS
+Control owner width 768 PASS
+Control owner width 390 PASS
+Control owner width 320 PASS
+Invite, governance, proposal, reviewer posting: PASS
+PASS
+
+=== browser_treasury ===
+Assets & treasury width 1440 PASS
+Assets & treasury width 768 PASS
+Assets & treasury width 390 PASS
+Assets & treasury width 320 PASS
+Mapped account, CSV import, transfer proposal, review and evidence form: PASS
+PASS
+
+=== browser_commissioning ===
+Commissioning surfaces width 1440 PASS
+Commissioning surfaces width 768 PASS
+Commissioning surfaces width 390 PASS
+Commissioning surfaces width 320 PASS
+Budget, forecast, Hues policy and all commissioning and R19 views: PASS
+PASS
+
+=== browser_r20 ===
+R20 views width 1440 PASS
+R20 views width 768 PASS
+R20 views width 390 PASS
+R20 views width 320 PASS
+R20 allocation and workflow real form submissions: PASS
+PASS
+
+[
+  {
+    "check": "test_finance",
+    "exit_code": 0,
+    "seconds": 13.55
+  },
+  {
+    "check": "test_operations",
+    "exit_code": 0,
+    "seconds": 10.8
+  },
+  {
+    "check": "test_controls",
+    "exit_code": 0,
+    "seconds": 6.33
+  },
+  {
+    "check": "test_adjustments",
+    "exit_code": 0,
+    "seconds": 26.02
+  },
+  {
+    "check": "test_migration",
+    "exit_code": 0,
+    "seconds": 9.4
+  },
+  {
+    "check": "test_workforce",
+    "exit_code": 0,
+    "seconds": 6.6
+  },
+  {
+    "check": "test_studio",
+    "exit_code": 0,
+    "seconds": 8.17
+  },
+  {
+    "check": "test_foundation",
+    "exit_code": 0,
+    "seconds": 22.8
+  },
+  {
+    "check": "test_instances",
+    "exit_code": 0,
+    "seconds": 107.7
+  },
+  {
+    "check": "test_statutory",
+    "exit_code": 0,
+    "seconds": 12.99
+  },
+  {
+    "check": "test_tax_settlement",
+    "exit_code": 0,
+    "seconds": 11.73
+  },
+  {
+    "check": "test_treasury",
+    "exit_code": 0,
+    "seconds": 10.74
+  },
+  {
+    "check": "test_commissioning_batch",
+    "exit_code": 0,
+    "seconds": 11.7
+  },
+  {
+    "check": "test_r19",
+    "exit_code": 0,
+    "seconds": 23.78
+  },
+  {
+    "check": "test_r20",
+    "exit_code": 0,
+    "seconds": 16.1
+  },
+  {
+    "check": "test_r21",
+    "exit_code": 0,
+    "seconds": 15.32
+  },
+  {
+    "check": "live.js",
+    "exit_code": 0,
+    "seconds": 0.06
+  },
+  {
+    "check": "static/workforce.js",
+    "exit_code": 0,
+    "seconds": 0.03
+  },
+  {
+    "check": "static/control.js",
+    "exit_code": 0,
+    "seconds": 0.09
+  },
+  {
+    "check": "static/hrms.js",
+    "exit_code": 0,
+    "seconds": 0.11
+  },
+  {
+    "check": "integrations/eunifi/statement.mjs",
+    "exit_code": 0,
+    "seconds": 0.11
+  },
+  {
+    "check": "integrations/eunifi/signed-statement.mjs",
+    "exit_code": 0,
+    "seconds": 0.11
+  },
+  {
+    "check": "integrations/work-companion/worker.js",
+    "exit_code": 0,
+    "seconds": 0.15
+  },
+  {
+    "check": "integrations/work-companion/popup.js",
+    "exit_code": 0,
+    "seconds": 0.1
+  },
+  {
+    "check": "browser_r21",
+    "exit_code": 0,
+    "seconds": 11.91
+  },
+  {
+    "check": "browser_studio",
+    "exit_code": 0,
+    "seconds": 11.63
+  },
+  {
+    "check": "browser_control",
+    "exit_code": 0,
+    "seconds": 8.07
+  },
+  {
+    "check": "browser_treasury",
+    "exit_code": 0,
+    "seconds": 10.31
+  },
+  {
+    "check": "browser_commissioning",
+    "exit_code": 0,
+    "seconds": 17.05
+  },
+  {
+    "check": "browser_r20",
+    "exit_code": 0,
+    "seconds": 12.12
+  }
+]
+
+Cumulative verifier process exit: 0
