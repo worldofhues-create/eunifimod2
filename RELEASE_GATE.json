@@ -1,6 +1,6 @@
 {
-  "release": "R14-R18-commissioning-candidate",
-  "qualification_scope": "Local reviewed payroll, integrated management FP&A, deterministic exception coordination, readiness preflight, INR financial statement interchange and gross group aggregation",
+  "release": "R19-final-local-commissioning-candidate",
+  "qualification_scope": "Local first-party administrative session controls, signed financial statement exchange, frozen monthly Board reporting, opt-in report scheduling, reviewed external tax-document booking, project prerequisite integrity and inherited R18 workflows",
   "production_qualified": false,
   "production_mode_blocked": true,
   "postgresql_qualified": false,
@@ -9,15 +9,15 @@
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "Canonical R13 a81a7b9 plus bounded R14-R18 development batch",
+  "source": "Canonical R18 6c74d36 plus R19 implementation",
   "open_gates": [
-    "Real PostgreSQL server, driver, migrations, concurrency and least-privilege qualification; independent security assessment and recovery",
-    "India GST sales issuance, statutory rates/applicability, payroll calculation and government filing",
-    "Live Microsoft 365, bank feeds, Razorpay merchant, settlements and disbursement qualification",
-    "Verified actual company data, opening balances, employment terms and CA sign-off",
-    "Complete HRMS, companion applications, universal workflow approvals, predictive model backtesting, complete approved CFO board pack",
-    "Global currency, accounting jurisdiction packs, intercompany eliminations and shared EUNIFI tenant/subscription integration",
-    "Private canonical remote repository, production infrastructure and business pilot"
+    "Real PostgreSQL server, driver, migration/concurrency/least-privilege execution and independent security review, secure hosting and backup/recovery drill",
+    "CA-qualified native GST sales issuance, statutory credit notes, GST utilisation, official GST/TDS filing/verification, statutory payroll and depreciation (reviewed external documents/book amounts are not qualification)",
+    "Live Microsoft 365, bank connectivity, Razorpay merchant/webhook/settlement/disbursement qualification and authorised external actions",
+    "Verified company records, opening balances, approved employment/accounting policies and actual business pilot",
+    "Complete HRMS, installed background companion, broader project planning and collaboration, universal field/workflow approvals, autonomous agents, full cost allocation and predictive model backtesting",
+    "Global currencies, local statutory packs and legal consolidation; actual EUNIFI auth replacement, shared identity/entitlements, tenant/subscription integration and private canonical remote repository",
+    "Approved CEO/Board report from reconciled and signed-off actual financial records; local report remains provisional"
   ],
   "statutory_review_local_qualified": true,
   "statutory_tax_compliance_qualified": false,
@@ -32,5 +32,12 @@
   "reviewed_payroll_local_qualified": true,
   "integrated_fpna_local_qualified": true,
   "hues_case_local_qualified": true,
-  "interchange_local_qualified": true
+  "interchange_local_qualified": true,
+  "better_auth_dependency": false,
+  "first_party_admin_sessions_local_qualified": true,
+  "signed_interchange_local_qualified": true,
+  "provisional_board_pack_local_qualified": true,
+  "scheduled_board_pack_local_qualified": true,
+  "reviewed_external_invoice_local_qualified": true,
+  "project_dependencies_local_qualified": true
 }

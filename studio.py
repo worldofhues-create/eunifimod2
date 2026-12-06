@@ -29,6 +29,7 @@ CATALOG={
     'tax_evidence': ('GST / TDS evidence review', 'Days since invoice', 7, True),
     'liquidity': ('Forecast reserve shortfall', 'Maximum forecast age (days)', 14, True),
     'cfo_monthly': ('Monthly CFO snapshot', 'Day of following month', 1, False),
+    'cfo_board': ('Monthly CEO / Board pack', 'Day of following month', 1, False),
 }
 
 def clock(): return datetime.now(timezone.utc)
@@ -68,7 +69,7 @@ def configure(c,key,d,actor):
     if key not in CATALOG: raise Invalid('Unknown rule template.')
     prev=latest(c,'studio_rule',key);v=prev['version']+1 if prev else 1
     if d.get('expected_version')!=v-1: raise Invalid('Rule version changed; reload before editing.')
-    low,high=(1,28) if key=='cfo_monthly' else (0,365)
+    low,high=(1,28) if key in ('cfo_monthly','cfo_board') else (0,365)
     threshold=bounds_int(d.get('threshold',CATALOG[key][2]),low,high)
     minimum=money(d.get('minimum_amount','0')) if CATALOG[key][3] else 0
     r=add(c,'studio_rule',dict(key=key,version=v,enabled=strict_bool(d,'enabled'),email_enabled=strict_bool(d,'email_enabled'),threshold=threshold,minimum=minimum,run_minute=bounds_int(d.get('run_minute',540),0,1439),reason=clean(d.get('reason',''),600),created_at=clock().isoformat(),actor=actor),key+':'+str(v));audit(c,actor,'studio.rule.version',r['id']);return r
@@ -122,9 +123,9 @@ def evaluate(c,rule,now):
             else:
                 gap=f['scenarios']['downside']['reserve_gap']
                 if gap>0:emit(f['id'],f['as_of'],'Illustrative downside under saved assumptions; reserve gap, not a prediction of cleared funds.',gap)
-    elif key=='cfo_monthly':
+    elif key in ('cfo_monthly','cfo_board'):
         previous=day.replace(day=1)-timedelta(days=1)
-        if day.day>=n:emit(previous.strftime('%Y-%m'),previous.strftime('%Y-%m'),'Generate a provisional CFO snapshot from the completed month; no board approval or external distribution.')
+        if day.day>=n:emit(previous.strftime('%Y-%m'),previous.strftime('%Y-%m'),('Generate a provisional 15-section board pack' if key=='cfo_board' else 'Generate a provisional CFO snapshot')+' from the completed month; no board approval or financial data distribution.')
     return matches
 
 def ready(rule,now):
@@ -151,15 +152,19 @@ def run(c,a,now=None,actor='studio.scheduler'):
                 matches=evaluate(c,r,now)
                 # One daily digest per rule, one snapshot per completed reporting month.
                 if not matches:continue
-                bucket=matches[0]['target'] if key=='cfo_monthly' else ds
+                bucket=matches[0]['target'] if key in ('cfo_monthly','cfo_board') else ds
                 ref=key+':'+bucket
                 if by_ref(c,'studio_execution',ref):result['skipped']+=1;continue
                 snapshot=save_snapshot(c,a,bucket,actor) if key=='cfo_monthly' else None
-                e=add(c,'studio_execution',dict(key=key,rule_id=r['id'],version=r['version'],bucket=bucket,at=now.isoformat(),status='snapshot_ready' if snapshot else 'review_ready',matches=matches,snapshot_id=snapshot,actor=actor),ref)
+                board_id=None
+                if key=='cfo_board':
+                    import board_pack
+                    board_id=board_pack.create(c,a,bucket,actor)['id']
+                e=add(c,'studio_execution',dict(key=key,rule_id=r['id'],version=r['version'],bucket=bucket,at=now.isoformat(),status='board_pack_ready' if board_id else ('snapshot_ready' if snapshot else 'review_ready'),matches=matches,snapshot_id=snapshot,board_pack_id=board_id,actor=actor),ref)
                 if r['email_enabled'] and (addr:=os.getenv('ALERT_EMAIL',a.ADMIN)):
                     # No customer, employee, or unrestricted data is emailed by these templates.
                     a.queue(c,'studio:'+e['id'],addr,'Hue Cycle / '+CATALOG[key][0],f"{len(matches)} item(s) require review. Sign in to the private Automation Studio. No payment, filing or approval has been executed.")
-                audit(c,actor,'studio.execute',e['id']);counts['created']=1;counts['reports']=int(bool(snapshot))
+                audit(c,actor,'studio.execute',e['id']);counts['created']=1;counts['reports']=int(bool(snapshot or board_id))
             for k,v in counts.items():result[k]+=v
         except Exception as ex:
             # No secret values, raw payloads or exception contents in execution history.
@@ -176,9 +181,10 @@ def allow_queued_mail(c,row,a,now=None):
     if not e or row['to']!=os.getenv('ALERT_EMAIL',a.ADMIN):return False
     r=latest(c,'studio_rule',e['key'])
     if not r or r['id']!=e['rule_id'] or not ready(r,now) or not r['email_enabled']:return False
-    if e['key']=='cfo_monthly':
+    if e['key'] in ('cfo_monthly','cfo_board'):
         previous=local(now).date().replace(day=1)-timedelta(days=1)
-        return e['bucket']==previous.strftime('%Y-%m') and bool(by_id(c,'cfo_snapshot',e['snapshot_id']))
+        kind,ident=('cfo_board_pack',e.get('board_pack_id')) if e['key']=='cfo_board' else ('cfo_snapshot',e['snapshot_id'])
+        return e['bucket']==previous.strftime('%Y-%m') and bool(ident and by_id(c,kind,ident))
     # A stale digest is suppressed if even one original target has resolved or its data changed.
     if e['bucket']!=local(now).date().isoformat():return False
     try:return e['matches']==evaluate(c,r,now)

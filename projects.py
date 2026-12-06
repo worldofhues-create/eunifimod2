@@ -50,12 +50,46 @@ def task_for_time(c,id,employee,dt):
     if p['status'] in ('cancelled','completed') or t['status']=='cancelled' or not p['start']<=dt<=p['end'] or dt<t['start']:raise Invalid('Work date is outside an eligible project/task.')
     return t,p
 
+def dependency_ids(t):return t.get('dependency_ids',[])
+
+def pending_dependencies(t,by):
+    return [k for k in dependency_ids(t) if k not in by or by[k]['status']!='done']
+
+def set_dependencies(c,id,d,actor):
+    t=get(c,'task',id);p=get(c,'project',t['project_id']);note=clean(d.get('note',''),600);ids=d.get('dependency_ids')
+    if p['status'] in ('completed','cancelled') or t['status'] not in ('todo','blocked'):raise Invalid('Set dependencies before advancing the task; reopen or block it first.')
+    if not isinstance(ids,list) or len(ids)>20 or any(not isinstance(k,str) for k in ids) or len(set(ids))!=len(ids) or id in ids:raise Invalid('Select up to 20 unique prerequisite tasks.')
+    ts={x['id']:x for x in all_of(c,'task') if x['project_id']==p['id']}
+    if any(k not in ts for k in ids):raise Invalid('Dependencies must belong to this project.')
+    if any(ts[k]['status']=='cancelled' for k in ids):raise Invalid('Cancelled tasks cannot become prerequisites.')
+    # Parent completion also depends on its children. Include those implicit edges in cycle detection.
+    edges={k:list(ids if k==id else dependency_ids(x)) for k,x in ts.items()}
+    for k,x in ts.items():
+        if x.get('parent_id') in edges:edges[x['parent_id']].append(k)
+    # Iterative traversal avoids Python recursion limits in large projects.
+    indegree={k:0 for k in edges}
+    for deps in edges.values():
+        for k in deps:
+            if k not in indegree:raise Invalid('Existing dependency requires repair.')
+            indegree[k]+=1
+    ready=[k for k,n in indegree.items() if n==0];visited=0
+    while ready:
+        k=ready.pop();visited+=1
+        for x in edges[k]:
+            indegree[x]-=1
+            if indegree[x]==0:ready.append(x)
+    if visited!=len(edges):raise Invalid('Circular dependency, including parent/subtask completion.')
+    previous=dependency_ids(t);t['dependency_ids']=ids;save(c,'task',t);add(c,'task_update',dict(task_id=id,project_id=p['id'],status=t['status'],previous_dependencies=previous,note=note,actor=actor,date=datetime.now(timezone.utc).isoformat()));audit(c,actor,'task.dependencies',id);return t
+
 def task_update(c,id,d,actor,employee=None):
     t=get(c,'task',id);p=get(c,'project',t['project_id']);target=d.get('status');note=clean(d.get('note',''),1200)
     if employee and (t['employee_id']!=employee or employee not in p['member_ids']):raise HTTPException(404,'Task not found.')
     if p['status'] in ('completed','cancelled'):raise Invalid('Project is closed.')
     if target not in TASK_STATES:raise Invalid('Select a valid task status.')
     if employee and (target not in ('in_progress','blocked','review') or t['status'] in ('done','cancelled')):raise Invalid('Employees submit work for review; administrators approve completion.')
+    ts={x['id']:x for x in all_of(c,'task') if x['project_id']==p['id']}
+    if target in ('in_progress','review','done') and pending_dependencies(t,ts):raise Invalid('Complete prerequisites before advancing this task.')
+    if t['status']=='done' and target!='done' and any(id in dependency_ids(x) and x['status'] in ('in_progress','review','done') for x in ts.values()):raise Invalid('Block or reopen dependent work before reopening its prerequisite.')
     if target in ('done','cancelled') and any(x.get('parent_id')==id and x['status'] not in ('done','cancelled') for x in all_of(c,'task')):raise Invalid('Resolve outstanding subtasks before closing the parent task.')
     if t.get('parent_id') and target not in ('done','cancelled') and get(c,'task',t['parent_id'])['status'] in ('done','cancelled'):raise Invalid('Reopen parent task before reopening subtask.')
     old=t['status'];t['status']=target;save(c,'task',t);add(c,'task_update',dict(task_id=id,project_id=p['id'],previous=old,status=target,note=note,actor=actor,date=datetime.now(timezone.utc).isoformat()));audit(c,actor,'task.status',id);return t
@@ -90,6 +124,7 @@ def edit_task(c,id,d,actor):
 
 def state(c,today,employee=None,customer=None):
     ps=all_of(c,'project');ts=all_of(c,'task');updates=all_of(c,'task_update');times=all_of(c,'timesheet')
+    all_tasks={x['id']:x for x in ts}
     if employee:ps=[p for p in ps if employee in p['member_ids']];ts=[t for t in ts if t['employee_id']==employee];times=[t for t in times if t['employee_id']==employee]
     if customer:ps=[p for p in ps if p['client_id']==customer];ts=[t for t in ts if t['project_id'] in {p['id'] for p in ps}]
     ids={p['id'] for p in ps};ts=[t for t in ts if t['project_id'] in ids];tids={t['id'] for t in ts}
@@ -101,7 +136,8 @@ def state(c,today,employee=None,customer=None):
     task_rows=[]
     for t in ts:
         own_time=[x for x in times if x.get('task_id')==t['id'] and x['status']=='approved'];safe={k:t[k] for k in ['id','code','project_id','parent_id','title','description','start','due','priority','status','estimate_minutes']};safe.update(approved_minutes=sum(x['minutes'] for x in own_time),overdue=t['due']<today and t['status'] not in ('done','cancelled'))
-        task_rows.append(safe if employee else {**t,**safe})
+        safe.update(blocking_dependencies=len(pending_dependencies(t,all_tasks)))
+        task_rows.append(safe if employee else {**t,**safe,'dependency_ids':dependency_ids(t)})
     return {'projects':out,'tasks':task_rows,'updates':[{k:x[k] for k in ['task_id','status','note','date']} for x in updates if x['task_id'] in tids] if employee else updates,'today':today}
 
 def install(a):
@@ -145,6 +181,10 @@ def install(a):
     def admin_task_update(r:Request,id:str,d:dict):
         actor=who(r);check(d)
         with tx() as c:return task_update(c,id,d,actor)
+    @app.post('/api/projects/tasks/{id}/dependencies')
+    def task_dependencies(r:Request,id:str,d:dict):
+        actor=who(r);check(d)
+        with tx() as c:return set_dependencies(c,id,d,actor)
     @app.post('/api/projects/tasks/{id}/assign')
     def assign_task(r:Request,id:str,d:dict):
         actor=who(r);check(d)

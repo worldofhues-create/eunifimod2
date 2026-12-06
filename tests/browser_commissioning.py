@@ -23,12 +23,15 @@ with sync_playwright() as pw:
     page.evaluate('integratedForecastModal()');page.locator('#liveform [name=reason]').fill('Synthetic management scenario');page.locator('#liveform [name=months]').fill('[{"revenue":"2000","payroll":"1000","operating_cost":"500","collection_rate":"70","supplier_payment_rate":"50"}]');page.locator('#liveform input[type=checkbox][required]').check();page.locator('#liveform button[type=submit]').click();page.wait_for_function("financePlan && financePlan.forecast && financePlan.forecast.scenarios.base.length===1")
     page.evaluate("go('huesCases');huesPolicyModal()");page.locator('#liveform [name=enabled]').select_option('yes');page.locator('#liveform [name=r_task_overdue]').check();page.locator('#liveform [name=reason]').fill('Synthetic policy');page.locator('#liveform input[type=checkbox][required]').check();page.locator('#liveform button[type=submit]').click();page.wait_for_function("huesState.policy && huesState.policy.enabled")
     outdir=Path(os.getenv('CAPTURE_DIR','./test-captures'));outdir.mkdir(exist_ok=True,parents=True)
-    views={'advancedPayroll':'Independent review queue','integratedPlan':'Actual versus budget','huesCases':'Action register','exchange':'Exchange contract','commissioning':'Remaining release gates'}
+    # R19 actual board workflow, including saved PDF link and immutable snapshot history.
+    page.evaluate("go('cfo')");page.locator('#reportMonth').fill('2026-11');page.evaluate('generateCFO()');page.get_by_role('heading',name='Three financial statements',exact=True).wait_for();page.get_by_role('button',name='Generate board pack').click();page.wait_for_function('savedBoardPacks.length===1',timeout=15000)
+    pack=c.get('/api/cfo/board-packs').json()[0];assert c.get('/api/cfo/board-packs/'+pack['id']+'.pdf').status_code==200
+    views={'cfo':'Board report archive','projects':'Tasks & subtasks','advancedPayroll':'Independent review queue','integratedPlan':'Actual versus budget','huesCases':'Action register','exchange':'Signed exchange','commissioning':'Remaining release gates'}
     for width in (1440,768,390,320):
         page.set_viewport_size({'width':width,'height':900})
         for v,heading in views.items():
             page.evaluate('go('+repr(v)+')');page.get_by_role('heading',name=heading,exact=True).wait_for();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(v,width);assert not errors,errors
-            if width==1440:page.screenshot(path=str(outdir/('R18_'+v+'.png')),full_page=True)
+            if width==1440:page.screenshot(path=str(outdir/('R19_'+v+'.png')),full_page=True)
         print('Commissioning surfaces width',width,'PASS',flush=True)
     page.set_viewport_size({'width':390,'height':844});page.evaluate("setAppearance('dark');go('integratedPlan')");page.screenshot(path=str(outdir/'R18_FPNA_Mobile.png'),full_page=True)
-    assert not errors,errors;browser.close();print('Budget, forecast, Hues policy and all five new views: PASS',flush=True)
+    assert not errors,errors;browser.close();print('Budget, forecast, Hues policy and all commissioning and R19 views: PASS',flush=True)

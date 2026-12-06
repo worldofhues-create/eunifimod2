@@ -72,3 +72,19 @@ def test_statutory(monkeypatch):
     assert TestClient(a.app).get('/api/statutory').status_code==401
     post('statutory/rules',g,403,c,{})
     assert c.get('/api/statutory').json()['qualification'].startswith('Reviewed domestic')
+    # R19 records an already issued external document with the reserved reference.
+    from weasyprint import HTML
+    from html import escape
+    pdf=HTML(string='<h1>SYNTHETIC TEST ONLY / NOT A TAX INVOICE</h1>'+''.join('<p>'+escape(x)+'</p>' for x in [inv['ref'],assess['supplier_gstin'],assess['recipient_gstin'],'Taxable 1000.00 / CGST 90.00 / SGST 90.00 / Total 1180.00'])).write_pdf()
+    up=c.post('/api/statutory/documents',headers=h,data={'kind':'customer_invoice','reference':inv['ref']},files={'file':('test.pdf',pdf,'application/pdf')});assert up.status_code==200,up.text
+    sale=dict(confirm=True,assessment_id=assess['id'],document_id=up.json()['id'],invoice_ref=inv['ref'],base='1000',cgst='90',sgst='90',igst='0',gross='1180',source_reviewed=True,external_issuance_evidence='Synthetic fixture review; no real external issuance or government verification',reason='Record original test document')
+    post('statutory/external-sales',{**sale,'cgst':'91'},422);post('statutory/external-sales',{**sale,'invoice_ref':'WRONG'},422);post('statutory/external-sales',{**sale,'source_reviewed':False},422)
+    pending=post('statutory/external-sales',sale);post('statutory/external-sales',sale,422);decision('external-sales',pending['id'],403,c,h)
+    n=len(sent)
+    with tx() as db:assert by_id(db,'invoice',inv['id'])['status']=='draft' and not by_ref(db,'journal','invoice:'+inv['id'])
+    decision('external-sales',pending['id']);assert len(sent)==n;assert c.get('/api/invoices/'+inv['id']+'/pdf').content==pdf;post('statutory/external-sales',sale,422);post('invoices/'+inv['id']+'/issue',dict(confirm=True),422)
+    with tx() as db:
+        original=by_id(db,'invoice',inv['id']);assert original['status']=='issued' and original['issuance_mode']=='externally_issued_document' and original['gst_components']==dict(cgst=9000,sgst=9000,igst=0)
+        assert original['balance']==118000 and by_ref(db,'journal','invoice:'+inv['id'])['total']==118000
+        trial={x['account']:x['closing'] for x in books.statements(db,now,now)['trial_balance']};assert trial['2300']==-18000 and trial['2200']==-100000 and trial['1200']==118000
+    cfo=c.get('/api/cfo/monthly?month=2026-12').json();assert cfo['ar_control']['reconciled'] and cfo['statutory_book_summary']['externally_recorded_sales_gst']==dict(cgst=9000,sgst=9000,igst=0,total=18000)

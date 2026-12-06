@@ -59,7 +59,7 @@ def add(c,kind,data,ref=None):
     if {'id','ref'} & set(data):raise Invalid('Reserved record fields.')
     c.execute(insert(records).values(id=id,tenant=TENANT,kind=kind,ref=ref,data=data,created=int(time.time()*1000000)));return {'id':id,'ref':ref,**data}
 def save(c,kind,row):
-    if kind in ('journal','audit'):raise Invalid('Posted journals and audit records are immutable.')
+    if kind in ('journal','audit','cfo_snapshot','cfo_board_pack','verified_statement'):raise Invalid('Posted journals, audit records and sealed report evidence are immutable.')
     data={k:v for k,v in row.items() if k not in ('id','ref')};result=c.execute(update(records).where(records.c.tenant==TENANT,records.c.kind==kind,records.c.id==row['id'],records.c.ref==row['ref']).values(data=data))
     if result.rowcount!=1:raise Invalid('Record not found or immutable reference changed.')
     return row

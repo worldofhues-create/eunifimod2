@@ -1,0 +1,17 @@
+R18 baseline 6c74d36
+{
+  "status": "bound",
+  "instance": {
+    "organisation_id": "synthetic-upgrade",
+    "entity_id": "primary",
+    "instance_id": "1cbd51ec-da46-4db7-a12e-5b44c8580822",
+    "document_series": "SYN",
+    "currency": "INR",
+    "isolation": "dedicated_database",
+    "legacy": false,
+    "schema_version": 10
+  }
+}
+
+R19 runtime preserved R18 journal identity, amount, cash, balance and prior snapshot: PASS
+No chart or database schema alteration required for R18 to R19. Synthetic dedicated SQLite database only.

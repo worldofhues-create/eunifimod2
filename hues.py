@@ -4,7 +4,7 @@ from engine import Invalid,clean,iso
 from store import tx,all_of,by_id,by_ref,add,save,audit
 import studio,fpna,controls
 
-KEYS=tuple(k for k in studio.CATALOG if k!='cfo_monthly')
+KEYS=tuple(k for k in studio.CATALOG if k not in ('cfo_monthly','cfo_board'))
 
 def policy(c):return max(all_of(c,'hues_policy'),key=lambda r:r['version'],default=None)
 def findings(c,now):

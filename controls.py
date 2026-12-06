@@ -55,7 +55,7 @@ def close_review(c,month,now):
     if any(x['status']=='draft' and x['issue_date']<=end for x in all_of(c,'invoice')):blockers.append('Unissued invoice drafts in or before period.')
     if any(p['status']=='reported' and p['received_date']<=end for p in all_of(c,'payment')):blockers.append('Unconfirmed payment evidence in or before period.')
     if any(p['status']=='pending' and p['date']<=end for p in all_of(c,'journal_proposal')):blockers.append('Independent journal review remains pending in or before period.')
-    if any(p['status']=='pending' and p['date']<=end for kind in ('statutory_assessment','statutory_purchase','statutory_itc','statutory_tds_deposit','statutory_itc_reversal') for p in all_of(c,kind)):blockers.append('Statutory accounting review remains pending in or before period.')
+    if any(p['status']=='pending' and p['date']<=end for kind in ('statutory_assessment','statutory_external_sale','statutory_purchase','statutory_itc','statutory_tds_deposit','statutory_itc_reversal') for p in all_of(c,kind)):blockers.append('Statutory accounting review remains pending in or before period.')
     import tax_settlement
     tax=tax_settlement.balance_summary(c,start,end,tb)
     if not tax['tds_control']['reconciled']:blockers.append('Reviewed supplier withholding control differs from subledger.')

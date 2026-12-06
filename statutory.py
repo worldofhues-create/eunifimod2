@@ -125,11 +125,43 @@ def supplier_withholding(c,d,dt,base,gross,supplier):
     return dict(withholding='reviewed_tds_at_credit',withheld=amt,tds_rule_id=tr['id'],tds_document_id=e['id'],tds_document_sha=e['sha'],tds_deposit_due=due,tds_act=tr['act'],tds_code=tr['code'],tds_rate=tr['rate'],tds_basis=tr['basis'],supplier_pan=supplier[2:12],no_earlier_credit_or_payment=True,applicability_reviewed=True)
 
 
+def external_sale(c,d,issuer,now,exclude=None,stored=False):
+    """Record an already issued third-party tax document, never issue or file one."""
+    import controls
+    row=by_id(c,'statutory_assessment',d.get('assessment_id'))
+    if not row or row['status']!='approved':raise Invalid('An independently approved invoice assessment is required.')
+    inv=by_id(c,'invoice',row['invoice_id']);client=by_id(c,'client',row['client_id'])
+    if not inv or not client or client.get('migration_hold') or not client['start']<=inv['issue_date']<=client['end'] or inv['issue_date']>now or controls.transition_due(c,client,inv['issue_date']):raise Invalid('Draft, contract, date or migration status requires review.')
+    if any(x['ref']>=inv['issue_date'][:7] for x in all_of(c,'period_lock')):raise Invalid('Accounting history is frozen.')
+    values=assessment(c,inv,{**row,'scope':'domestic_forward_charge_non_sez'},issuer)
+    if fingerprint(values)!=row['sha']:raise Invalid('Invoice or source assessment changed; assess again.')
+    e=evidence(c,d.get('document_id'),'customer_invoice');ref=clean(d.get('invoice_ref',''),100)
+    if ref!=inv['ref'] or d.get('source_reviewed') is not True:raise Invalid('Original invoice must use this draft reference; confirm review of the already issued document.')
+    actuals=d.get('amounts') if stored else {k:money(d.get(k,'0')) for k in ('base','cgst','sgst','igst','gross')}
+    expected={'base':row['base'],'gross':row['gross'],**{k:row['gst'][k] for k in ('cgst','sgst','igst')}}
+    if actuals!=expected:raise Invalid('Original document amounts must match every approved component.')
+    if any(x['id']!=exclude and x['status']!='rejected' and (x['invoice_id']==inv['id'] or x['document_sha']==e['sha']) for x in all_of(c,'statutory_external_sale')):raise Invalid('Document or invoice already recorded or awaiting review.')
+    b=get_blob(c,e['blob_id'])
+    # Text check detects an obvious wrong attachment. It is not a substitute for authenticity or reviewer verification.
+    try:
+        reader=PdfReader(io.BytesIO(b['data']),strict=True);text=' '.join((p.extract_text() or '') for p in reader.pages)
+    except Exception:raise Invalid('Original invoice must be a readable text PDF.')
+    compact=re.sub(r'\s+','',text).upper()
+    if any(v.upper() not in compact for v in (ref,row['supplier_gstin'],row['recipient_gstin'])):raise Invalid('PDF must contain the exact original invoice reference and both GSTINs.')
+    for x in all_of(c,'invoice'):
+        if x['status']!='issued' or not x.get('pdf_id') or not x.get('gst'):continue
+        if x['pdf_id']==e['blob_id'] or x.get('external_source_sha')==e['sha']:raise Invalid('Original invoice PDF already used.')
+        other=get_blob(c,x['pdf_id'])
+        if other and hashlib.sha256(other['data']).hexdigest()==e['sha']:raise Invalid('Original invoice PDF already used.')
+    return dict(assessment_id=row['id'],assessment_sha=row['sha'],invoice_id=inv['id'],invoice_ref=ref,date=inv['issue_date'],document_id=e['id'],document_sha=e['sha'],amounts=actuals,source_reviewed=True,external_issuance_evidence=clean(d.get('external_issuance_evidence',''),800),reason=clean(d.get('reason',''),800))
+
 def summary(c,start,end):
     purchases=[x for x in all_of(c,'statutory_purchase') if x['status']=='approved' and start<=x['date']<=end]
     itc=[x for x in all_of(c,'statutory_itc') if x['status']=='approved' and start<=x['date']<=end]
     def totals(rows,field):return {k:sum(x[field][k] for x in rows) for k in ('cgst','sgst','igst','total')}
-    return dict(purchase_count=len(purchases),purchase_gross=sum(x['gross'] for x in purchases),purchase_tax=totals(purchases,'gst'),book_itc_reclassified=totals(itc,'components'),qualification='Book-only reviewed supplier GST and ITC reclassification; not GSTR-3B or statutory credit utilisation.')
+    sales=[x for x in all_of(c,'statutory_external_sale') if x['status']=='approved' and start<=x['date']<=end]
+    sales_totals={k:sum(x['amounts'][k] for x in sales) for k in ('cgst','sgst','igst')};sales_totals['total']=sum(sales_totals.values())
+    return dict(externally_recorded_sales_gst=sales_totals,externally_recorded_sales_count=len(sales),purchase_count=len(purchases),purchase_gross=sum(x['gross'] for x in purchases),purchase_tax=totals(purchases,'gst'),book_itc_reclassified=totals(itc,'components'),qualification='Book-only reviewed supplier GST and ITC reclassification; not GSTR-3B or statutory credit utilisation.')
 
 def install(a):
     app=a.app
@@ -144,11 +176,11 @@ def install(a):
     @app.get('/api/statutory')
     def overview(r:Request):
         actor(r)
-        with tx() as c:return dict(issuer_gstin=issuer(),documents=all_of(c,'statutory_document'),rules=all_of(c,'statutory_rule'),assessments=all_of(c,'statutory_assessment'),purchases=all_of(c,'statutory_purchase'),itc_reviews=all_of(c,'statutory_itc'),itc_reversals=all_of(c,'statutory_itc_reversal'),tds_deposits=all_of(c,'statutory_tds_deposit'),qualification='Reviewed domestic service accounting candidate; no statutory invoice issuance, filing or ITC claim.')
+        with tx() as c:return dict(issuer_gstin=issuer(),documents=all_of(c,'statutory_document'),rules=all_of(c,'statutory_rule'),assessments=all_of(c,'statutory_assessment'),external_sales=all_of(c,'statutory_external_sale'),purchases=all_of(c,'statutory_purchase'),itc_reviews=all_of(c,'statutory_itc'),itc_reversals=all_of(c,'statutory_itc_reversal'),tds_deposits=all_of(c,'statutory_tds_deposit'),qualification='Reviewed domestic service accounting candidate; no statutory invoice issuance, filing or ITC claim.')
     @app.post('/api/statutory/documents')
     async def upload(r:Request,file:UploadFile=File(...)):
         who=actor(r);f=await r.form();kind=f.get('kind');ref=clean(f.get('reference',''),180);data=await file.read(a.MAX_UPLOAD+1)
-        if kind not in ('rule','supplier_invoice','gstr2b','withholding','tds_challan','itc_reversal','asset_purchase','asset_disposal','payroll_review','payroll_deposit') or len(data)>a.MAX_UPLOAD or not data.startswith(b'%PDF'):raise Invalid('Upload a relevant PDF under 10 MB.')
+        if kind not in ('rule','supplier_invoice','customer_invoice','gstr2b','withholding','tds_challan','itc_reversal','asset_purchase','asset_disposal','payroll_review','payroll_deposit') or len(data)>a.MAX_UPLOAD or not data.startswith(b'%PDF'):raise Invalid('Upload a relevant PDF under 10 MB.')
         try:
             p=PdfReader(io.BytesIO(data),strict=True)
             if p.is_encrypted or not 1<=len(p.pages)<=150:raise ValueError()
@@ -186,6 +218,25 @@ def install(a):
                 inv=a.must(c,'invoice',row['invoice_id']);values=assessment(c,inv,{**row,'scope':'domestic_forward_charge_non_sez'},issuer())
                 if fingerprint(values)!=row['sha']:raise Invalid('Invoice or evidence changed; prepare a new assessment.')
             return decide(c,row,d,who,'statutory_assessment')
+    @app.post('/api/statutory/external-sales')
+    def prepare_external_sale(r:Request,d:dict):
+        who=actor(r);confirm(d)
+        with tx() as c:
+            x=add(c,'statutory_external_sale',dict(**external_sale(c,d,issuer(),now()),status='pending',prepared_by=who));audit(c,who,'statutory.external_sale.prepare',x['id']);return x
+    @app.post('/api/statutory/external-sales/{id}/decision')
+    def review_external_sale(r:Request,id:str,d:dict):
+        who=actor(r)
+        with tx() as c:
+            row=a.must(c,'statutory_external_sale',id)
+            if d.get('decision')=='approve':
+                if not a.issuer_ready():raise Invalid('Issuer legal particulars must be configured.')
+                facts=external_sale(c,row,issuer(),now(),exclude=id,stored=True)
+                if any(row[k]!=v for k,v in facts.items()):raise Invalid('Source facts changed; prepare a new review.')
+            decide(c,row,d,who,'statutory_external_sale')
+            if row['status']=='approved':
+                inv=a.must(c,'invoice',row['invoice_id']);e=evidence(c,row['document_id'],'customer_invoice');inv.update(status='issued',pdf_id=e['blob_id'],external_source_sha=e['sha'],external_sale_id=id,issuance_mode='externally_issued_document',gst_components={k:row['amounts'][k] for k in ('cgst','sgst','igst')})
+                j=books.invoice(c,inv,who);save(c,'invoice',inv);row['journal_id']=j['id'];save(c,'statutory_external_sale',row);audit(c,who,'invoice.external_capture',inv['id'])
+            return row
     @app.post('/api/statutory/purchases')
     def prepare_purchase(r:Request,d:dict):
         who=actor(r)

@@ -69,7 +69,7 @@ def statements(c,start,end):
             if current:
                 debits[a]+=l['debit'];credits[a]+=l['credit']
                 if CHART[a][2]=='cash':cash[j['flow']]+=net
-                if a=='4100':client_rev[l.get('party')]-=net
+                if a=='4100':client_rev[l.get('party') or '__unallocated__']-=net
             if a=='1200':client_ar[l['party']]+=net
     rows=[dict(account=a,name=v[0],type=v[1],opening=opening[a],debits=debits[a],credits=credits[a],closing=opening[a]+period[a]) for a,v in CHART.items()]
     income=-sum(period[a] for a,v in CHART.items() if v[1]=='income');expense=sum(period[a] for a,v in CHART.items() if v[1]=='expense');profit=income-expense

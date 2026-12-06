@@ -2,7 +2,7 @@
 No personal records, tokens, document bytes, payment instructions or invented FX rates.
 A checksum detects corruption; it is not authentication or external audit evidence.
 """
-import json
+import json,re
 from fastapi import Request
 from engine import Invalid,month_date
 from store import tx,INSTANCE,audit
@@ -21,6 +21,7 @@ def validate(bundle):
     if d.get('schema')!=SCHEMA or d.get('currency')!='INR' or d.get('as_of')!=month_date(d['period'],31).isoformat() or not isinstance(rows,list) or len(rows)!=len(CHART):raise Invalid('Unsupported schema, currency or reporting cutoff.')
     for key in ('organisation_id','entity_id','instance_id','source_sha'):
         if not isinstance(d.get(key),str) or not d[key] or len(d[key])>128:raise Invalid('Missing entity/source identifier.')
+    if not re.fullmatch('[a-f0-9]{64}',d['source_sha']):raise Invalid('Invalid source hash.')
     codes=set()
     for r in rows:
         if not isinstance(r,dict):raise Invalid('Invalid trial balance row.')

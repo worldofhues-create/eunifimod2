@@ -259,7 +259,7 @@ def login_verify(r:Request,d:dict):
         s=sec_get(c,key);p=identity.principal(c,sys.modules[__name__],s.get('email','')) if s else None
         if s and p and p['active'] and p['version']==s.get('version') and s['attempts']<5 and not (p.get('change_required') and p.get('invite_expires',0)<time.time()):
             if hmac.compare_digest(s['code'],digest(challenge+':'+code)):
-                sec_del(c,key);token=secrets.token_urlsafe(32);sec_set(c,'session:'+digest(token),{'email':p['email'],'version':p['version'],'csrf':secrets.token_urlsafe(32)},8*3600);audit(c,p['email'],'auth.login','admin');valid=True
+                sec_del(c,key);token=secrets.token_urlsafe(32);sec_set(c,'session:'+digest(token),{'email':p['email'],'version':p['version'],'csrf':secrets.token_urlsafe(32),'session_id':secrets.token_urlsafe(18),'issued_at':int(time.time())},8*3600);audit(c,p['email'],'auth.login','admin');valid=True
             else:s['attempts']+=1;sec_set(c,key,s,max(1,s['expires']-int(time.time())))
     if not valid:raise HTTPException(401,'Invalid or expired verification code.')
     res=JSONResponse({'status':'signed_in'});res.delete_cookie('hcf_challenge',path='/');res.set_cookie('hcf_session',token,httponly=True,secure=SECURE,samesite='strict',max_age=8*3600,path='/');return res
@@ -825,3 +825,12 @@ exchange.install(sys.modules[__name__])
 
 import commissioning
 commissioning.install(sys.modules[__name__])
+
+import secure_exchange
+secure_exchange.install(sys.modules[__name__])
+
+import board_pack
+board_pack.install(sys.modules[__name__])
+
+import session_security
+session_security.install(sys.modules[__name__])

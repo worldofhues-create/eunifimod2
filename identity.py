@@ -8,7 +8,7 @@ from store import tx,all_of,by_id,by_ref,add,save,audit,sec_get,sec_set,sec_del
 import books
 ROLES={'administrator','finance_maker','finance_reviewer'}
 SCOPED={'finance_maker','finance_reviewer'}
-COMMON={('GET','/control'),('GET','/'),('GET','/api/session'),('POST','/api/auth/logout'),('POST','/api/identity/password'),('GET','/api/governance'),('GET','/api/books')}
+COMMON={('GET','/control'),('GET','/'),('GET','/api/session'),('POST','/api/auth/logout'),('POST','/api/auth/logout-all'),('GET','/api/auth/sessions'),('POST','/api/auth/sessions/revoke'),('POST','/api/identity/password'),('GET','/api/governance'),('GET','/api/books')}
 EXTRA={'finance_maker':{('POST','/api/governance/proposals')},'finance_reviewer':{('POST','/api/governance/proposals/{id}/decision')}}
 
 def hash_pw(p):
@@ -29,7 +29,7 @@ def public(p):return {k:v for k,v in p.items() if k not in ('password_hash','ver
 
 def authorize(r,s):
     path=getattr(r.scope.get('route'),'path',r.url.path);route=(r.method,path)
-    if s.get('change_required') and route not in {('GET','/'),('GET','/control'),('GET','/api/session'),('POST','/api/auth/logout'),('POST','/api/identity/password')}:raise HTTPException(403,'Set your personal password before continuing.')
+    if s.get('change_required') and route not in {('GET','/'),('GET','/control'),('GET','/api/session'),('POST','/api/auth/logout'),('POST','/api/auth/logout-all'),('POST','/api/identity/password')}:raise HTTPException(403,'Set your personal password before continuing.')
     if s['role']=='owner':return
     if path.startswith('/api/identity/') and path!='/api/identity/password':raise HTTPException(403,'Owner permission required.')
     if s['role']=='administrator':return

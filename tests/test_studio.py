@@ -25,7 +25,7 @@ def test_studio(monkeypatch):
     def rule(key,**changes):
         return dict(confirm=True,expected_version=0,enabled=True,email_enabled=True,threshold=studio.CATALOG[key][2],run_minute=0,minimum_amount='0',reason='Synthetic approved policy',**{}) | changes
     def config(key,**changes):return post('studio/rules/'+key,rule(key,**changes))
-    assert len(get('studio')['catalog'])==10;assert get('studio')['rules']==[]
+    assert len(get('studio')['catalog'])==11;assert get('studio')['rules']==[]
     with tx() as db:
         con=add(db,'contract',dict(name='Synthetic',pages=['Synthetic source'],sha='f'*64))
         cl=add(db,'client',dict(name='Client A',email='client@example.test',status='active',start='2026-10-01',end='2026-12-05',contract_id=con['id'],frequency='once'))
@@ -56,9 +56,11 @@ def test_studio(monkeypatch):
     stage=c.post('/api/migration/stage',headers=h,data={'dataset':'projects'},files={'file':('projects.csv',raw,'text/csv')});assert stage.status_code==200,stage.text;assert stage.json()['status']=='exceptions';assert 'Scope description' in str(stage.json()['review']['errors'])
     # Rule configuration is explicit, versioned, with CSRF and strict allowlist.
     post('studio/rules/task_due',rule('task_due'),403,headers={});post('studio/rules/unknown',rule('task_due'),422);post('studio/rules/task_due',rule('task_due',enabled='true'),422);post('studio/rules/cfo_monthly',rule('cfo_monthly',threshold=0),422)
-    for key in studio.CATALOG:config(key)
+    for key in studio.CATALOG:
+        if key!='cfo_board':config(key)
     post('studio/rules/task_due',rule('task_due'),422)
     for key in studio.CATALOG:
+        if key=='cfo_board':continue
         preview=get('studio/preview/'+key);assert preview['read_only'] and preview['matches'],(key,preview)
     assert not get('studio')['history'];assert not get('cfo/snapshots')
     before=len(sent);result=post('studio/run',{'confirm':True});assert result=={'created':10,'skipped':0,'failed':0,'reports':1},result

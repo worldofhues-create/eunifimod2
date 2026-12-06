@@ -28,7 +28,8 @@ export function readStatement(bundle,{organisationId,entityId}={}){
  require(sum(d.trial_balance,r=>r.opening)===0n&&sum(d.trial_balance,r=>r.closing)===0n&&sum(d.trial_balance,r=>r.debits)===sum(d.trial_balance,r=>r.credits),'Unbalanced statement');
  require(d.cash_flow&&FLOW.every(k=>Number.isSafeInteger(d.cash_flow[k])),'Invalid cash flow');
  const cf=d.cash_flow;require(BigInt(cf.opening)+BigInt(cf.operating)+BigInt(cf.investing)+BigInt(cf.financing)===BigInt(cf.closing),'Cash movement does not bridge');
- require(sum(d.trial_balance.filter(r=>['1100','1110','1141','1142','1143','1144'].includes(r.account)),r=>r.closing)===BigInt(cf.closing),'Cash does not match trial balance');
+ const cashRows=d.trial_balance.filter(r=>['1100','1110','1141','1142','1143','1144'].includes(r.account));
+ require(sum(cashRows,r=>r.opening)===BigInt(cf.opening)&&sum(cashRows,r=>r.closing)===BigInt(cf.closing)&&sum(d.trial_balance.filter(r=>r.account==='1120'),r=>r.closing)===BigInt(cf.unmapped),'Cash does not match trial balance');
  require(typeof d.source_sha==='string'&&/^[a-f0-9]{64}$/.test(d.source_sha)&&checksum(d)===bundle.sha256,'Checksum mismatch');
  // Return only whitelisted fields. Decimal strings are safe for subsequent Prisma Decimal/BigInt mapping.
  return {schema:d.schema,organisationId:d.organisation_id,entityId:d.entity_id,period:d.period,currency:d.currency,sourceSha:d.source_sha,checksum:bundle.sha256,trialBalance:d.trial_balance.map(r=>({account:r.account,type:r.type,...Object.fromEntries(FIELDS.map(k=>[k,String(r[k])]))})),cashFlow:Object.fromEntries(FLOW.map(k=>[k,String(cf[k])])),status:'provisional_unverified_origin'};

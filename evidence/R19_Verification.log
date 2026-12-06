@@ -1,0 +1,261 @@
+=== R19 cumulative verification: initial result exit 1 (commissioning layout at 320px) ===
+
+=== test_finance ===
+..                                                                       [100%]
+2 passed in 4.41s
+PASS
+
+=== test_operations ===
+.                                                                        [100%]
+1 passed in 4.01s
+PASS
+
+=== test_controls ===
+.                                                                        [100%]
+1 passed in 2.89s
+PASS
+
+=== test_adjustments ===
+.                                                                        [100%]
+1 passed in 7.13s
+PASS
+
+=== test_migration ===
+.                                                                        [100%]
+1 passed in 2.85s
+PASS
+
+=== test_workforce ===
+.                                                                        [100%]
+1 passed in 1.73s
+PASS
+
+=== test_studio ===
+.                                                                        [100%]
+1 passed in 1.51s
+PASS
+
+=== test_foundation ===
+..                                                                       [100%]
+2 passed in 8.60s
+PASS
+
+=== test_instances ===
+....                                                                     [100%]
+4 passed in 49.07s
+PASS
+
+=== test_statutory ===
+.                                                                        [100%]
+1 passed in 2.70s
+PASS
+
+=== test_tax_settlement ===
+.                                                                        [100%]
+1 passed in 2.15s
+PASS
+
+=== test_treasury ===
+..                                                                       [100%]
+2 passed in 2.03s
+PASS
+
+=== test_commissioning_batch ===
+..                                                                       [100%]
+2 passed in 2.92s
+PASS
+
+=== test_r19 ===
+.                                                                        [100%]
+1 passed in 5.39s
+PASS
+
+=== live.js ===
+
+PASS
+
+=== static/workforce.js ===
+
+PASS
+
+=== static/control.js ===
+
+PASS
+
+=== integrations/eunifi/statement.mjs ===
+
+PASS
+
+=== integrations/eunifi/signed-statement.mjs ===
+
+PASS
+
+=== browser_studio ===
+Studio width 1440 PASS
+Studio width 768 PASS
+Studio width 390 PASS
+Studio width 320 PASS
+Config, field policy, preview, themes: PASS
+Entity settings width 1440 PASS
+Entity settings width 768 PASS
+Entity settings width 390 PASS
+Entity settings width 320 PASS
+Statutory workspace width 1440 PASS
+Statutory workspace width 768 PASS
+Statutory workspace width 390 PASS
+Statutory workspace width 320 PASS
+PASS
+
+=== browser_control ===
+Control owner width 1440 PASS
+Control owner width 768 PASS
+Control owner width 390 PASS
+Control owner width 320 PASS
+Invite, governance, proposal, reviewer posting: PASS
+PASS
+
+=== browser_treasury ===
+Assets & treasury width 1440 PASS
+Assets & treasury width 768 PASS
+Assets & treasury width 390 PASS
+Assets & treasury width 320 PASS
+Mapped account, CSV import, transfer proposal, review and evidence form: PASS
+PASS
+
+=== browser_commissioning ===
+Commissioning surfaces width 1440 PASS
+Commissioning surfaces width 768 PASS
+Commissioning surfaces width 390 PASS
+Traceback (most recent call last):
+  File "/mnt/data/hcf-r19/hue-cycle-finance/tests/browser_commissioning.py", line 33, in <module>
+    page.evaluate('go('+repr(v)+')');page.get_by_role('heading',name=heading,exact=True).wait_for();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(v,width);assert not errors,errors
+                                                                                                           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('commissioning', 320)
+FAIL (1)
+
+[
+  {
+    "check": "test_finance",
+    "exit_code": 0,
+    "seconds": 8.07
+  },
+  {
+    "check": "test_operations",
+    "exit_code": 0,
+    "seconds": 7.57
+  },
+  {
+    "check": "test_controls",
+    "exit_code": 0,
+    "seconds": 6.36
+  },
+  {
+    "check": "test_adjustments",
+    "exit_code": 0,
+    "seconds": 9.96
+  },
+  {
+    "check": "test_migration",
+    "exit_code": 0,
+    "seconds": 5.8
+  },
+  {
+    "check": "test_workforce",
+    "exit_code": 0,
+    "seconds": 4.64
+  },
+  {
+    "check": "test_studio",
+    "exit_code": 0,
+    "seconds": 4.39
+  },
+  {
+    "check": "test_foundation",
+    "exit_code": 0,
+    "seconds": 11.36
+  },
+  {
+    "check": "test_instances",
+    "exit_code": 0,
+    "seconds": 51.45
+  },
+  {
+    "check": "test_statutory",
+    "exit_code": 0,
+    "seconds": 6.15
+  },
+  {
+    "check": "test_tax_settlement",
+    "exit_code": 0,
+    "seconds": 5.03
+  },
+  {
+    "check": "test_treasury",
+    "exit_code": 0,
+    "seconds": 4.93
+  },
+  {
+    "check": "test_commissioning_batch",
+    "exit_code": 0,
+    "seconds": 5.84
+  },
+  {
+    "check": "test_r19",
+    "exit_code": 0,
+    "seconds": 8.09
+  },
+  {
+    "check": "live.js",
+    "exit_code": 0,
+    "seconds": 0.05
+  },
+  {
+    "check": "static/workforce.js",
+    "exit_code": 0,
+    "seconds": 0.02
+  },
+  {
+    "check": "static/control.js",
+    "exit_code": 0,
+    "seconds": 0.02
+  },
+  {
+    "check": "integrations/eunifi/statement.mjs",
+    "exit_code": 0,
+    "seconds": 0.02
+  },
+  {
+    "check": "integrations/eunifi/signed-statement.mjs",
+    "exit_code": 0,
+    "seconds": 0.03
+  },
+  {
+    "check": "browser_studio",
+    "exit_code": 0,
+    "seconds": 7.02
+  },
+  {
+    "check": "browser_control",
+    "exit_code": 0,
+    "seconds": 5.07
+  },
+  {
+    "check": "browser_treasury",
+    "exit_code": 0,
+    "seconds": 5.6
+  },
+  {
+    "check": "browser_commissioning",
+    "exit_code": 1,
+    "seconds": 8.69
+  }
+]
+
+=== Corrective change: wrap commissioning gate list; Node syntax and full affected browser suite ===
+Commissioning surfaces width 1440 PASS
+Commissioning surfaces width 768 PASS
+Commissioning surfaces width 390 PASS
+Commissioning surfaces width 320 PASS
+Budget, forecast, Hues policy and all commissioning and R19 views: PASS
+
+Targeted recheck exit: 0

@@ -1,0 +1,23 @@
+# Hue Cycle Financial OS / R14-R18 commissioning candidate
+
+Cumulative development candidate based on R13 `a81a7b9`. Retains the Spectrum shell, prior relational ledger, dedicated entity model, statutory review, assets and treasury workflows. This is a local development release, not a production or statutory qualification. Production startup remains blocked. No actual company data, external financial action or provider verification was used.
+
+## Run and verify
+
+Use a disposable development database and synthetic identities. Install `requirements.txt`, pytest, BeautifulSoup, Playwright and Chromium. Run `python verify.py --browser` from this directory. The runner isolates each test module and strips external credentials and execution flags. The PostgreSQL CI workflow is prepared, not executed locally. Run `python commissioning.py` for a non-secret configuration-only preflight; it deliberately returns a nonzero status because production qualification is not granted by checking environment variables.
+
+## New workspaces
+
+Open All tools in the retained shell. The following are additive to existing workflows.
+
+- **Reviewed payroll**: prepare an employee full-month payroll from reviewed amounts and source PDF. Separately record earnings, reimbursements, employee deductions and employer contributions. A different authorised administrator reviews the posting; use existing payroll payment workflow with a verified matching bank debit. Prepare separate contribution/withholding deposit review with category, source PDF and matching bank statement debit. Registers are cutoff-aware. These are reviewed accounting amounts, not statutory calculations or filings. The legacy payroll path remains available. No automatic EPF/ESI/PT/salary tax determination, comprehensive HRMS or individual challan allocation.
+- **Integrated planning**: create versioned monthly revenue and expenditure budgets, inspect actual variance, save a base/downside/upside integrated management scenario for 1-12 months. The calculation projects receivables, payables, assets, borrowing, income, expense and cash. Other balances remain constant; tax, deferred revenue and other unmodelled changes are excluded. Negative projected cash indicates funding need. Scenarios are non-posting and marked stale when the ledger cutoff changes. Client contribution subtracts approved allocated labour cost only, not comprehensive client net profit. CFO Studio incorporates these schedules in the provisional snapshot/PDF. The previous 15-page board template is not fully integrated.
+- **Hues cases**: owner configures a versioned opt-in policy; preview and execute enabled supported Studio rules to generate duplicate-safe internal exception cases. Assign to active administrators/owner, acknowledge and reassess. Scheduler is disabled by default. No LLM agent, automatic payments, posting, statutory filing or universal workflow authority.
+- **Commissioning**: view configuration presence and explicit open gates. Does not contact external providers, reveal secrets or enable production. Pending collection messages are rechecked against current recipient, amount, dates and migration holds before delivery; stale records are suppressed.
+- **Statement exchange**: export completed-month INR statements as `eunifi.finance.statement.v1`. Validate checksums, exact amounts, entity, period, chart and accounting balance. Aggregate compatible exports for distinct entities/instances of one organisation (gross totals only, no elimination). Server-side Node adapter in `integrations/eunifi/` validates an independently authorised expected entity; no EUNIFI repository write or live integration. Checksums are integrity checks, not authenticity or authorisation. Multi-currency and jurisdiction packs are not implemented.
+
+## Upgrade and rollback
+
+Stop all existing workers, take a verified backup, rehearse on an isolated copy. Six payroll accounts extend the R13 chart without modifying existing account definitions. For a bound dedicated entity, run `python provision_entity.py --apply` offline with the existing exact entity binding and authorised provisioning role before starting the new runtime. Existing chart definitions and historical sealed journals are preserved. Runtime rejects an unprovisioned chart. Rehearsed against a synthetic database created from the actual R13 Git revision. Do not roll back code alone after new postings or mix worker versions. Restore the matched application/database pair under reviewed recovery procedures.
+
+See `RELEASE_EVIDENCE.md`, `RELEASE_GATE.json`, `evidence/`, `integrations/eunifi/README.md` and historical R13 and earlier release notes. R14-R18 are advanced within bounded local scope, not fully completed.
