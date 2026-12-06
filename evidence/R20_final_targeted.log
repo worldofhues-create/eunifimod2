@@ -1,0 +1,12 @@
+=== Final R20 integration ===
+.                                                                        [100%]
+1 passed in 3.19s
+exit=0
+node live.js exit=0
+node static/workforce.js exit=0
+node static/control.js exit=0
+node integrations/eunifi/statement.mjs exit=0
+node integrations/eunifi/signed-statement.mjs exit=0
+node integrations/work-companion/worker.js exit=0
+node integrations/work-companion/popup.js exit=0
+people script exit=0

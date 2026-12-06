@@ -163,6 +163,7 @@ def run_schedule():
         if os.getenv('WORKFORCE_AUTOMATION_ENABLED')=='1':workforce.run(c,sys.modules[__name__])
         if os.getenv('STUDIO_AUTOMATION_ENABLED')=='1':studio.run(c,sys.modules[__name__])
         if os.getenv('HUES_AUTOMATION_ENABLED')=='1':hues.run(c,sys.modules[__name__])
+        if os.getenv('WORKFLOW_AUTOMATION_ENABLED')=='1':workflows.run(c,sys.modules[__name__])
     return count
 
 def allow_collection_reminder(c,row):
@@ -211,7 +212,7 @@ async def protect(request,call_next):
     # Do not use forwarded host or a request-selected tenant. Bind to the configured origin.
     if INSTANCE.host and request.headers.get('host','').lower()!=INSTANCE.host:
         return JSONResponse({'detail':'Host not permitted.'},421,headers={'Cache-Control':'no-store'})
-    if INSTANCE.origin and request.method not in ('GET','HEAD','OPTIONS'):
+    if INSTANCE.origin and request.method not in ('GET','HEAD','OPTIONS') and not (request.url.path=='/api/companion/pulse' and request.method=='POST' and companion.allowed_origin(request)):
         if request.headers.get('origin') not in (None,INSTANCE.origin) or request.headers.get('sec-fetch-site')=='cross-site':
             return JSONResponse({'detail':'Origin not permitted.'},403,headers={'Cache-Control':'no-store'})
     res=await call_next(request)
@@ -706,6 +707,11 @@ def compute_cfo(month,connection=None):
         data['structured_payroll']=payroll_review.summary(c,data['start'],data['end'],{x['account']:x['closing'] for x in data['trial_balance']})
         data['exceptions'].extend(payroll_review.blockers(data['structured_payroll']))
         data['fpna']=fpna.period_summary(c,data)
+        data['profitability']=profitability.for_report(c,month)
+        if data['profitability']['status']=='stale':data['exceptions'].append(data['profitability']['reason'])
+        if data['profitability']['status']=='reviewed':
+            for cl in data['clients']:
+                cl['contribution']=sum(x['profit'] for x in data['profitability']['rows'] if x['client_id']==cl['client_id'])
         if data['fpna']['forecast']:
             f=data['fpna']['forecast']
             if f['stale']:data['exceptions'].append('Integrated scenario is stale against its source ledger.')
@@ -834,3 +840,12 @@ board_pack.install(sys.modules[__name__])
 
 import session_security
 session_security.install(sys.modules[__name__])
+
+import profitability
+profitability.install(sys.modules[__name__])
+
+import workflows
+workflows.install(sys.modules[__name__])
+
+import companion
+companion.install(sys.modules[__name__])

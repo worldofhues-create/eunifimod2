@@ -99,19 +99,19 @@ def update_project(c,id,d,actor):
     if target not in PROJECT_STATES or target==p['status']:raise Invalid('Select a different project status.')
     if target=='completed' and (not any(t['project_id']==id for t in all_of(c,'task')) or any(t['project_id']==id and t['status'] not in ('done','cancelled') for t in all_of(c,'task'))):raise Invalid('All tasks and subtasks must be resolved before project completion.')
     if target=='cancelled' and any(t['project_id']==id and t['status'] not in ('done','cancelled') for t in all_of(c,'task')):raise Invalid('Resolve or cancel tasks first.')
+    studio.enforce(c,'project',{**p,'status':target})
     p['status']=target;save(c,'project',p);add(c,'project_update',dict(project_id=id,status=target,note=note,actor=actor,date=datetime.now(timezone.utc).isoformat()));audit(c,actor,'project.status',id);return p
 
 def edit_project(c,id,d,actor):
     p=get(c,'project',id);note=clean(d.get('note',''),600)
-    studio.enforce(c,'project',{**p,**d})
     if p['status'] in ('completed','cancelled'):raise Invalid('Reopen project before changing scope or dates.')
     start,end=iso(d.get('start')),iso(d.get('end'));name=clean(d.get('name',''),200);desc=clean(d.get('description',''),1500,False)
     if start>end or any(t['project_id']==id and not start<=t['start']<=t['due']<=end for t in all_of(c,'task')) or any(t.get('project_id')==id and not start<=t['date']<=end for t in all_of(c,'timesheet')):raise Invalid('Project dates must contain all existing task dates and work records.')
+    studio.enforce(c,'project',{**p,'name':name,'description':desc,'start':start,'end':end})
     old={k:p[k] for k in ('name','description','start','end')};p.update(name=name,description=desc,start=start,end=end);save(c,'project',p);add(c,'project_update',dict(project_id=id,status=p['status'],previous_fields=old,note=note,actor=actor,date=datetime.now(timezone.utc).isoformat()));audit(c,actor,'project.edit',id);return p
 
 def edit_task(c,id,d,actor):
     t=get(c,'task',id);p=get(c,'project',t['project_id']);note=clean(d.get('note',''),600)
-    studio.enforce(c,'task',{**t,**d})
     if p['status'] in ('completed','cancelled') or t['status'] in ('done','cancelled'):raise Invalid('Reopen the task and project before editing.')
     start,due=iso(d.get('start')),iso(d.get('due'));priority=d.get('priority');estimate=bounds_int(d.get('estimate_minutes',0),0,525600);title=clean(d.get('title',''),240);desc=clean(d.get('description',''),2000,False)
     if priority not in PRIORITIES or not p['start']<=start<=due<=p['end']:raise Invalid('Invalid priority or dates outside the project.')
@@ -120,6 +120,7 @@ def edit_task(c,id,d,actor):
         if not parent['start']<=start<=due<=parent['due']:raise Invalid('Subtask dates must stay within parent dates.')
     if any(x.get('parent_id')==id and not start<=x['start']<=x['due']<=due for x in all_of(c,'task')):raise Invalid('Parent task dates must contain all subtasks.')
     if any(x.get('task_id')==id and x['date']<start for x in all_of(c,'timesheet')):raise Invalid('New start date excludes existing work records.')
+    studio.enforce(c,'task',{**t,'title':title,'description':desc,'start':start,'due':due,'priority':priority,'estimate_minutes':estimate})
     old={k:t[k] for k in ('title','description','start','due','priority','estimate_minutes')};t.update(title=title,description=desc,start=start,due=due,priority=priority,estimate_minutes=estimate);save(c,'task',t);add(c,'task_update',dict(task_id=id,project_id=p['id'],status=t['status'],previous_fields=old,note=note,actor=actor,date=datetime.now(timezone.utc).isoformat()));audit(c,actor,'task.edit',id);return t
 
 def state(c,today,employee=None,customer=None):

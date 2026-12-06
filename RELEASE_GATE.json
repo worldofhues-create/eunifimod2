@@ -1,6 +1,6 @@
 {
-  "release": "R19-final-local-commissioning-candidate",
-  "qualification_scope": "Local first-party administrative session controls, signed financial statement exchange, frozen monthly Board reporting, opt-in report scheduling, reviewed external tax-document booking, project prerequisite integrity and inherited R18 workflows",
+  "release": "R20-local-functional-candidate",
+  "qualification_scope": "Local synthetic verification of reviewed ledger-bound management allocations, typed governed internal workflows, conditional form policies, companion endpoint controls and timestamp-aware forecast comparisons. Cumulative command did not return a clean final exit.",
   "production_qualified": false,
   "production_mode_blocked": true,
   "postgresql_qualified": false,
@@ -9,15 +9,16 @@
   "automated_external_delivery_default": false,
   "live_payments_qualified": false,
   "gst_issuance_qualified": false,
-  "source": "Canonical R18 6c74d36 plus R19 implementation",
+  "source": "Canonical R19 e5b4fa2 plus R20 implementation",
   "open_gates": [
     "Real PostgreSQL server, driver, migration/concurrency/least-privilege execution and independent security review, secure hosting and backup/recovery drill",
     "CA-qualified native GST sales issuance, statutory credit notes, GST utilisation, official GST/TDS filing/verification, statutory payroll and depreciation (reviewed external documents/book amounts are not qualification)",
     "Live Microsoft 365, bank connectivity, Razorpay merchant/webhook/settlement/disbursement qualification and authorised external actions",
     "Verified company records, opening balances, approved employment/accounting policies and actual business pilot",
-    "Complete HRMS, installed background companion, broader project planning and collaboration, universal field/workflow approvals, autonomous agents, full cost allocation and predictive model backtesting",
+    "Complete HRMS and project collaboration; installed HTTPS companion validation, privacy policy/retention and permitted field-work support; broader workflow actions and multi-level approvals; autonomous model-backed Hues; actual allocation-policy sign-off; model backtesting on real, verified historical data.",
     "Global currencies, local statutory packs and legal consolidation; actual EUNIFI auth replacement, shared identity/entitlements, tenant/subscription integration and private canonical remote repository",
-    "Approved CEO/Board report from reconciled and signed-off actual financial records; local report remains provisional"
+    "Approved CEO/Board report from reconciled and signed-off actual financial records; local report remains provisional",
+    "Obtain a clean final full regression/browser run (grouped commands timed out; individual passing outputs are preserved)."
   ],
   "statutory_review_local_qualified": true,
   "statutory_tax_compliance_qualified": false,
@@ -39,5 +40,13 @@
   "provisional_board_pack_local_qualified": true,
   "scheduled_board_pack_local_qualified": true,
   "reviewed_external_invoice_local_qualified": true,
-  "project_dependencies_local_qualified": true
+  "project_dependencies_local_qualified": true,
+  "reviewed_management_allocation_local_qualified": true,
+  "conditional_workflow_internal_cases_local_qualified": true,
+  "conditional_field_policies_supported_scope_local_qualified": true,
+  "companion_server_controls_local_qualified": true,
+  "companion_installed_https_qualified": false,
+  "forecast_comparison_local_qualified": true,
+  "predictive_model_qualified": false,
+  "cumulative_final_verification_exit_confirmed": false
 }

@@ -1,11 +1,13 @@
 """R15 bounded driver-based management forecast and immutable budget versions.
 Amounts are paise. Scenario entries never reach the statutory journal.
 """
-import hashlib,json
-from datetime import date
+import hashlib,json,os
+from datetime import date,datetime,timezone
+from zoneinfo import ZoneInfo
+from sqlalchemy import select
 from fastapi import Request,HTTPException
 from engine import Invalid,money,rate,pct,iso,clean,month_date,bounds_int
-from store import tx,all_of,by_ref,by_id,add,audit
+from store import tx,all_of,by_ref,by_id,add,audit,records,TENANT
 from chart import CHART
 import books,controls,treasury
 
@@ -57,6 +59,33 @@ def snapshot(c,a,d,actor):
     if not row:row=add(c,'integrated_forecast',dict(**f,created_by=actor),key);audit(c,actor,'fpna.forecast',row['id'])
     return row
 
+def forecast_accuracy(c,forecast,today):
+    """Compare frozen forecasts with completed posted periods. Never score a
+    backfilled/within-period estimate as a pre-period prediction. All actuals
+    remain provisional accounting records; not an ML validation claim."""
+    ts=c.execute(select(records.c.created).where(records.c.tenant==TENANT,records.c.kind=='integrated_forecast',records.c.id==forecast['id'])).scalar_one()
+    created=datetime.fromtimestamp(ts/1000000,timezone.utc).astimezone(ZoneInfo(os.getenv('TZ_NAME','Asia/Kolkata'))).date()
+    if forecast['source_sha']!=ledger_sha(c,forecast['as_of']):
+        return dict(status='stale_base',created_on=created.isoformat(),rows=[],metrics={},notice='Base ledger changed after forecast creation; no comparable score.')
+    b=books.statements(c,month_date(forecast['base_month'],1).isoformat(),forecast['as_of'])
+    baseline=dict(revenue=b['pnl']['income'],profit=b['pnl']['profit'],cash=b['cash_flow']['closing'])
+    cutoff=by_ref(c,'migration_cutoff','opening');locks=[x['ref'] for x in all_of(c,'period_lock')]
+    rows=[];metrics={}
+    for x in forecast['scenarios']['base']:
+        first,last=month_date(x['month'],1),month_date(x['month'],31)
+        if last>=today:continue
+        if cutoff and first.isoformat()<=cutoff['date']:continue
+        actual=books.statements(c,first.isoformat(),last.isoformat())
+        if not actual['balance_sheet']['balanced']:raise Invalid('Actual statements do not balance.')
+        observed=dict(revenue=actual['pnl']['income'],profit=actual['pnl']['profit'],cash=actual['cash_flow']['closing'])
+        estimate=dict(revenue=x['pnl']['revenue'],profit=x['pnl']['profit'],cash=x['cash_flow']['closing'])
+        eligible=created<first
+        rows.append(dict(month=x['month'],classification='pre_period' if eligible else 'retrospective_or_in_period',actual=observed,forecast=estimate,baseline=baseline,absolute_error={k:abs(estimate[k]-observed[k]) for k in observed},baseline_absolute_error={k:abs(baseline[k]-observed[k]) for k in observed},ledger_sha=ledger_sha(c,last.isoformat()),frozen_period=any(v>=x['month'] for v in locks)))
+    eligible=[r for r in rows if r['classification']=='pre_period']
+    for k in baseline:
+        metrics[k]=dict(count=len(eligible),absolute_error_sum=sum(r['absolute_error'][k] for r in eligible),baseline_error_sum=sum(r['baseline_absolute_error'][k] for r in eligible))
+    return dict(status='recorded_comparison' if rows else 'awaiting_completed_period',created_on=created.isoformat(),rows=rows,metrics=metrics,notice='Provisional posted actuals. Only forecasts created before the target month enter error totals; no look-ahead scoring. Baseline holds the forecast base month constant. Open periods can change. Not a statistical or predictive-model qualification.')
+
 def budgets(c,month):return [x for x in all_of(c,'budget_version') if x['month']==month]
 def period_summary(c,data):
     month=data['month'];actual={'revenue':data['pnl']['income'],'expense':data['pnl']['expenses'],'profit':data['pnl']['profit']};versions=budgets(c,month);b=versions[-1] if versions else None
@@ -76,6 +105,12 @@ def install(a):
     def state(r:Request,month:str):
         a.get_actor(r);month_date(month,1)
         with tx() as c:return period_summary(c,a.compute_cfo(month,connection=c))
+    @a.app.get('/api/fpna/forecasts/{id}/accuracy')
+    def accuracy(r:Request,id:str):
+        a.get_actor(r)
+        with tx() as c:
+            forecast=a.must(c,'integrated_forecast',id)
+            return forecast_accuracy(c,forecast,a.today())
     @a.app.post('/api/fpna/budgets')
     def budget(r:Request,d:dict):
         s=a.get_actor(r);controls.confirm(d);month=d.get('month');month_date(month,1)

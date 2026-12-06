@@ -1,0 +1,32 @@
+
+=== test_finance ===
+..                                                                       [100%]
+2 passed in 3.44s
+exit=0
+
+=== test_operations ===
+.                                                                        [100%]
+1 passed in 2.59s
+exit=0
+
+=== test_controls ===
+.                                                                        [100%]
+1 passed in 1.79s
+exit=0
+
+=== test_adjustments ===
+.                                                                        [100%]
+1 passed in 6.18s
+exit=0
+
+=== test_migration ===
+.                                                                        [100%]
+1 passed in 2.14s
+exit=0
+
+=== test_workforce ===
+.                                                                        [100%]
+1 passed in 1.53s
+exit=0
+
+=== test_studio ===

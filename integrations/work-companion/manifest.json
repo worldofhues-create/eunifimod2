@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Hue Cycle Work Companion",
+  "version": "1.0.0",
+  "description": "Optional coarse activity sampling during explicit attendance sessions. No browsing history or location.",
+  "permissions": ["storage", "alarms", "idle"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "popup.html", "default_title": "Work Companion"}
+}

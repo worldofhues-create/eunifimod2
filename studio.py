@@ -17,6 +17,38 @@ FIELDS={
     'task': {'description':'Task description','employee_id':'Assignee','estimate_minutes':'Estimated minutes (positive)'},
     'timesheet': {'task_id':'Task link'},
 }
+# Conditional requirement predicates are limited to real source fields available
+# in both the live validation and supported historical import paths.
+CONDITIONAL_CONTEXT={
+    'client': {'gst_rate':('positive',), 'frequency':('equals',)},
+    'project': {'client_id':('present','absent'), 'status':('equals',)},
+    'task': {'priority':('equals',), 'parent_id':('present','absent')},
+    'timesheet': {'assignment_id':('present','absent'), 'task_id':('present','absent')},
+}
+CONDITIONAL_ENUMS={('client','frequency'):{'once','recurring','milestone','advanced'},('project','status'):{'planned','active','on_hold','cancelled','completed'},('task','priority'):{'low','normal','high','urgent'}}
+
+def conditional_rules(key,items):
+    if not isinstance(items,list) or len(items)>20:raise Invalid('Use up to 20 conditional requirements.')
+    out=[]
+    for x in items:
+        if not isinstance(x,dict):raise Invalid('Invalid conditional requirement.')
+        f,o,req=x.get('field'),x.get('op'),x.get('require')
+        if not isinstance(f,str) or f not in CONDITIONAL_CONTEXT[key] or o not in CONDITIONAL_CONTEXT[key][f] or not isinstance(req,list) or not req or any(not isinstance(k,str) or k not in FIELDS[key] or k==f for k in req) or len(set(req))!=len(req):raise Invalid('Invalid conditional source or required fields.')
+        v=x.get('value') if o=='equals' else None
+        if o=='equals' and (not isinstance(v,str) or v not in CONDITIONAL_ENUMS[(key,f)]):raise Invalid('Choose a supported condition value.')
+        row=dict(field=f,op=o,value=v,require=sorted(req))
+        if row in out:raise Invalid('Duplicate conditional requirement.')
+        out.append(row)
+    return out
+
+def condition_matches(key,x,d):
+    defaults={'frequency':None,'status':'planned','priority':'normal'}
+    v=d.get(x['field'],defaults.get(x['field']));o=x['op']
+    if o=='positive':return money(v if v not in (None,'') else '0')>0
+    if o=='equals':return v==x['value']
+    present=isinstance(v,str) and bool(v.strip())
+    return present if o=='present' else not present
+
 # No mandatory accounting, evidence, security, or tax gates can be disabled.
 CATALOG={
     'collection_due': ('Upcoming collections', 'Days before due date', 3, True),
@@ -51,12 +83,16 @@ def set_fields(c,d,actor):
     if not isinstance(fields,list) or any(not isinstance(f,str) or f not in FIELDS[key] for f in fields) or len(set(fields))!=len(fields): raise Invalid('Select only supported optional fields. Core validation cannot be disabled.')
     reason=clean(d.get('reason',''),600);prev=latest(c,'studio_fields',key);v=prev['version']+1 if prev else 1
     if d.get('expected_version')!=(v-1): raise Invalid('Configuration changed; reload before editing.')
-    r=add(c,'studio_fields',dict(key=key,version=v,required_fields=sorted(fields),reason=reason,actor=actor,created_at=clock().isoformat()),key+':'+str(v));audit(c,actor,'studio.fields.version',r['id']);return r
+    conditions=conditional_rules(key,d.get('conditional_requirements',prev.get('conditional_requirements',[]) if prev else []))
+    r=add(c,'studio_fields',dict(key=key,version=v,required_fields=sorted(fields),conditional_requirements=conditions,reason=reason,actor=actor,created_at=clock().isoformat()),key+':'+str(v));audit(c,actor,'studio.fields.version',r['id']);return r
 
 def enforce(c,key,d):
     r=latest(c,'studio_fields',key)
     if not r:return
-    for f in r['required_fields']:
+    required=set(r['required_fields'])
+    for x in r.get('conditional_requirements',[]):
+        if condition_matches(key,x,d):required.update(x['require'])
+    for f in sorted(required):
         value=d.get(f)
         if f=='estimate_minutes':
             present=not isinstance(value,bool) and str(value).isdigit() and int(value)>0
