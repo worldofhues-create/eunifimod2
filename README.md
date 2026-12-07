@@ -1,3 +1,15 @@
+# EUNIFI MOD 2 / Hue Cycle Agency OS
+
+**Private engineering handoff. Not a production release.**
+
+- [Master Agency OS handbook](docs/agency-os/MASTER_HANDBOOK.pdf) — governing multi-account product specification.
+- [Implementation status and recovery boundaries](docs/agency-os/IMPLEMENTATION_STATUS.md).
+- [Financial OS handbook](docs/agency-os/FINANCIAL_OS_HANDBOOK.pdf) and [Hue Intelligence handbook](docs/agency-os/HUE_INTELLIGENCE_HANDBOOK.pdf) — supporting references.
+
+The existing Financial OS implementation and history are preserved below. The original Hue Intelligence source must still be recovered and integrated; documentation is not an implementation.
+
+---
+
 # Hue Cycle Financial OS / R21
 
 ## Local functional candidate, not a production approval
