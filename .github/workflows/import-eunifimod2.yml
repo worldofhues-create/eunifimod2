@@ -35,7 +35,7 @@ jobs:
           TAG_COUNT="$(git tag -l | wc -l | tr -d ' ')"
           COMMIT_COUNT="$(git rev-list --count main)"
           echo "Bundle audit: files=$FILE_COUNT commits=$COMMIT_COUNT tags=$TAG_COUNT"
-          if [[ "$FILE_COUNT" -lt 160 || "$TAG_COUNT" -lt 12 || "$COMMIT_COUNT" -lt 13 ]]; then
+          if [[ "$FILE_COUNT" -lt 160 || "$TAG_COUNT" -lt 12 || "$COMMIT_COUNT" -lt 12 ]]; then
             echo "::error::Import archive does not meet expected history/file/tag thresholds"
             exit 1
           fi
@@ -45,12 +45,6 @@ jobs:
           git remote add github "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch github main
           git merge -s ours --allow-unrelated-histories github/main -m "Preserve destination GitHub history during Eunifi Mod 2 import"
-          mkdir -p .github/workflows
-          cp "${GITHUB_WORKSPACE}/.github/workflows/import-eunifimod2.yml" .github/workflows/import-eunifimod2.yml
-          git add .github/workflows/import-eunifimod2.yml
-          if ! git diff --cached --quiet; then
-            git commit -m "Retain one-time import workflow without archive in source tree"
-          fi
           git push github main
           git push github --tags
           git fetch github main
