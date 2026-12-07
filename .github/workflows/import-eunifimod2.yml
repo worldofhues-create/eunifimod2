@@ -1,0 +1,60 @@
+name: Import Eunifi Mod 2 from verified bundle
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/import-eunifimod2.yml
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout destination repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Reconstruct full Git source and release tags
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/eunifimod2-archive
+          unzip -q eunifimod2-github-import.zip -d /tmp/eunifimod2-archive
+          BUNDLE="$(find /tmp/eunifimod2-archive -type f -name '*.bundle' -print -quit)"
+          if [[ -z "$BUNDLE" ]]; then
+            echo "::error::No Git bundle found inside the import ZIP"
+            exit 1
+          fi
+          git bundle verify "$BUNDLE"
+          git clone --branch main "$BUNDLE" /tmp/eunifimod2-source
+          cd /tmp/eunifimod2-source
+          FILE_COUNT="$(git ls-files | wc -l | tr -d ' ')"
+          TAG_COUNT="$(git tag -l | wc -l | tr -d ' ')"
+          COMMIT_COUNT="$(git rev-list --count main)"
+          echo "Bundle audit: files=$FILE_COUNT commits=$COMMIT_COUNT tags=$TAG_COUNT"
+          if [[ "$FILE_COUNT" -lt 160 || "$TAG_COUNT" -lt 12 || "$COMMIT_COUNT" -lt 13 ]]; then
+            echo "::error::Import archive does not meet expected history/file/tag thresholds"
+            exit 1
+          fi
+          git config user.name "worldofhues-create"
+          git config user.email "worldofhues@huecycle.in"
+          git remote remove origin
+          git remote add github "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch github main
+          git merge -s ours --allow-unrelated-histories github/main -m "Preserve destination GitHub history during Eunifi Mod 2 import"
+          mkdir -p .github/workflows
+          cp "${GITHUB_WORKSPACE}/.github/workflows/import-eunifimod2.yml" .github/workflows/import-eunifimod2.yml
+          git add .github/workflows/import-eunifimod2.yml
+          if ! git diff --cached --quiet; then
+            git commit -m "Retain one-time import workflow without archive in source tree"
+          fi
+          git push github main
+          git push github --tags
+          git fetch github main
+          REMOTE_FILES="$(git ls-tree -r --name-only github/main | wc -l | tr -d ' ')"
+          REMOTE_TAGS="$(git ls-remote --tags github | grep -v '\^{}' | wc -l | tr -d ' ')"
+          echo "Published: tracked files=$REMOTE_FILES; tags=$REMOTE_TAGS"
+          [[ "$REMOTE_FILES" -ge 160 && "$REMOTE_TAGS" -ge 12 ]]
