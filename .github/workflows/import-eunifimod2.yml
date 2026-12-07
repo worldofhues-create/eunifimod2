@@ -39,6 +39,12 @@ jobs:
             echo "::error::Import archive does not meet expected history/file/tag thresholds"
             exit 1
           fi
+          # GitHub Actions tokens cannot introduce workflow files.
+          # Keep every non-workflow file and rewrite tagged history consistently.
+          FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --force \
+            --index-filter 'git rm -r --cached --ignore-unmatch .github/workflows' \
+            --tag-name-filter cat -- --all
+          echo "History rewritten to exclude CI workflows; original SHAs change."
           git config user.name "worldofhues-create"
           git config user.email "worldofhues@huecycle.in"
           git remote remove origin
